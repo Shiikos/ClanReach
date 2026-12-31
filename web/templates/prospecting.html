@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} - {{appName}}</title>
+    <link rel="stylesheet" href="{{asset "/static/style.css"}}">
+    <style>
+        .prospect-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+        .prospect-form .form-group label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+        .score-pill { display: inline-flex; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; background: #ECFDF5; color: var(--primary-color); margin-right: 4px; }
+        .job-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--border-soft); }
+        .job-row:first-child { border-top: 0; padding-top: 0; }
+        .job-main { flex: 1; min-width: min(260px, 100%); overflow-wrap: anywhere; }
+        .job-title { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+        .job-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .job-note { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+        .job-issues { margin: 8px 0 0; padding-left: 20px; }
+        .warn-tag { color: #92400E; font-size: 12px; }
+        .prospect-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .prospect-table th, .prospect-table td { padding: 10px 12px; border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: top; }
+        .prospect-table a { overflow-wrap: anywhere; }
+        .summary-cell { max-width: 280px; color: var(--text-secondary); font-size: 13px; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        {{template "sidebar" nav "customers" $}}
+
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <a class="back-link" href="/customers">← 客户</a><h1>找新客户</h1>
+                    <p class="subtitle">按国家/地区搜索目标店铺，AI 评估品牌契合度与营销价值；可仅入库客户管理，或批准后发送 AI 开发信。</p>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 20px;">
+                <div class="card-header">发起获客任务</div>
+                <div style="padding: 20px 24px;">
+                    <div class="prospect-form">
+                        <div class="form-group">
+                            <label>国家</label>
+                            <input type="text" class="form-control" id="country" placeholder="USA / UK / ..." value="USA">
+                        </div>
+                        <div class="form-group">
+                            <label>地区（州/省/城市）</label>
+                            <input type="text" class="form-control" id="region" placeholder="Texas / London">
+                        </div>
+                        <div class="form-group">
+                            <label>最大发现数</label>
+                            <input type="number" class="form-control" id="max_results" value="20" min="5" max="50">
+                        </div>
+                        <div class="form-group">
+                            <label>品牌匹配度下限 (1-10)</label>
+                            <input type="number" class="form-control" id="min_fit" value="7" min="1" max="10">
+                        </div>
+                        <div class="form-group">
+                            <label>营销价值下限 (1-10)</label>
+                            <input type="number" class="form-control" id="min_worth" value="7" min="1" max="10">
+                        </div>
+                        <div class="form-group">
+                            <button type="button" class="btn btn-primary" id="start-job-btn">开始获客</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 20px;">
+                <div class="card-header">最近的任务</div>
+                <div id="discovery-jobs">{{template "discovery-jobs" .}}</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+                    <span>待人工确认</span>
+                    <div style="display:flex;gap:8px;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="import-crm-btn">添加到客户</button>
+                        <button type="button" class="btn btn-primary btn-sm" id="approve-btn">批准并发送</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="reject-btn">拒绝</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="refresh-btn">刷新</button>
+                    </div>
+                </div>
+                <div class="table-scroll" style="padding: 0 16px 16px;">
+                    <table class="prospect-table">
+                        <thead>
+                            <tr>
+                                <th style="width:36px;"><input type="checkbox" id="select-all-leads"></th>
+                                <th>店铺</th>
+                                <th class="hide-md">地区</th>
+                                <th>评分</th>
+                                <th>联系方式</th>
+                                <th>AI 摘要</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leads-body">
+                            {{range .Leads}}
+                            <tr data-lead-id="{{.ID}}" data-has-email="{{if .Email}}1{{else}}0{{end}}" data-has-website="{{if .Website}}1{{else}}0{{end}}">
+                                <td><input type="checkbox" class="lead-check" value="{{.ID}}"></td>
+                                <td>
+                                    <strong>{{if .StoreName}}{{.StoreName}}{{else}}-{{end}}</strong>
+                                    {{if .Website}}<div><a href="{{formatURL .Website}}" target="_blank" style="font-size:12px;color:var(--primary-color);">{{.Website}}</a></div>{{end}}
+                                    <div style="font-size:11px;color:var(--text-secondary);">来源: {{.DiscoverySource}}</div>
+                                </td>
+                                <td class="hide-md">{{.State}} {{.Country}}</td>
+                                <td>
+                                    <span class="score-pill">匹配 {{.FitScore}}</span>
+                                    <span class="score-pill">价值 {{.WorthScore}}</span>
+                                </td>
+                                <td>
+                                    {{if .Email}}{{.Email}}{{else}}<span class="warn-tag">无邮箱</span>{{end}}
+                                    {{if .Phone}}<div style="font-size:12px;">{{.Phone}}</div>{{end}}
+                                </td>
+                                <td class="summary-cell">{{.AISummary}}</td>
+                            </tr>
+                            {{else}}
+                            <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-secondary);">暂无待确认线索。发起获客任务后，达到阈值的高分店铺会出现在这里。</td></tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script>
+    async function refreshLeads() {
+        const resp = await fetch('/api/prospecting/leads?status=pending_review');
+        const data = await resp.json();
+        if (!resp.ok) return;
+        const tbody = document.getElementById('leads-body');
+        // 任务在跑时会自动刷新，勾好的不能丢。
+        const checked = new Set(Array.from(document.querySelectorAll('.lead-check:checked')).map(cb => cb.value));
+        if (!data.leads || data.leads.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-secondary);">暂无待确认线索</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.leads.map(l => `
+            <tr data-lead-id="${l.ID}" data-has-email="${l.Email ? 1 : 0}" data-has-website="${l.Website ? 1 : 0}">
+                <td><input type="checkbox" class="lead-check" value="${l.ID}"></td>
+                <td><strong>${escapeHtml(l.StoreName || '-')}</strong>
+                    ${l.Website ? `<div><a href="${escapeHtml(/^https?:\/\//i.test(l.Website)?l.Website:'https://'+l.Website)}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:var(--primary-color);">${escapeHtml(l.Website)}</a></div>` : ''}
+                    <div style="font-size:11px;color:var(--text-secondary);">来源: ${escapeHtml(l.DiscoverySource||'')}</div></td>
+                <td class="hide-md">${escapeHtml((l.State||'')+' '+(l.Country||''))}</td>
+                <td><span class="score-pill">匹配 ${l.FitScore}</span><span class="score-pill">价值 ${l.WorthScore}</span></td>
+                <td>${l.Email ? escapeHtml(l.Email) : '<span class="warn-tag">无邮箱</span>'}${l.Phone ? '<div style="font-size:12px;">'+escapeHtml(l.Phone)+'</div>' : ''}</td>
+                <td class="summary-cell">${escapeHtml(l.AISummary||'')}</td>
+            </tr>`).join('');
+        document.querySelectorAll('.lead-check').forEach(cb => { cb.checked = checked.has(cb.value); });
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    document.getElementById('select-all-leads').addEventListener('change', function() {
+        document.querySelectorAll('.lead-check').forEach(cb => cb.checked = this.checked);
+    });
+    document.getElementById('refresh-btn').addEventListener('click', refreshLeads);
+
+    document.getElementById('import-crm-btn').addEventListener('click', async function() {
+        const ids = Array.from(document.querySelectorAll('.lead-check:checked')).map(cb => parseInt(cb.value, 10));
+        if (ids.length === 0) { alert('请先选择线索'); return; }
+        let warn = '';
+        ids.forEach(id => {
+            const row = document.querySelector(`tr[data-lead-id="${id}"]`);
+            if (row && row.dataset.hasEmail === '0') warn += '\n- 部分线索无邮箱，无法入库（客户管理以邮箱为锚）';
+        });
+        if (!confirm('确定将选中的 ' + ids.length + ' 条线索添加到客户管理？\n仅入库并保留评分，不会发送 AI 开发信。' + warn)) return;
+        const resp = await fetch('/api/prospecting/leads/import', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lead_ids: ids })
+        });
+        const data = await resp.json();
+        alert(data.message || (resp.ok ? '完成' : data.error));
+        await refreshLeads();
+        reloadJobs();
+    });
+
+    document.getElementById('approve-btn').addEventListener('click', async function() {
+        const ids = Array.from(document.querySelectorAll('.lead-check:checked')).map(cb => parseInt(cb.value, 10));
+        if (ids.length === 0) { alert('请先选择线索'); return; }
+        let warn = '';
+        ids.forEach(id => {
+            const row = document.querySelector(`tr[data-lead-id="${id}"]`);
+            if (row && row.dataset.hasEmail === '0') warn += '\n- 部分线索无邮箱，将跳过发信';
+            if (row && row.dataset.hasWebsite === '0') warn += '\n- 部分线索无官网，将只入库不发信';
+        });
+        if (!confirm('确定批准选中的 ' + ids.length + ' 条线索？将写入客户列表并对有邮箱+官网的店铺发送 AI 开发信。' + warn)) return;
+        const resp = await fetch('/api/prospecting/leads/approve', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lead_ids: ids })
+        });
+        const data = await resp.json();
+        alert(data.message || (resp.ok ? '完成' : data.error));
+        await refreshLeads();
+        reloadJobs();
+    });
+
+    document.getElementById('reject-btn').addEventListener('click', async function() {
+        const ids = Array.from(document.querySelectorAll('.lead-check:checked')).map(cb => parseInt(cb.value, 10));
+        if (ids.length === 0) { alert('请先选择线索'); return; }
+        if (!confirm('确定拒绝选中的 ' + ids.length + ' 条？拒绝后不会进入客户列表。')) return;
+        const resp = await fetch('/api/prospecting/leads/reject', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lead_ids: ids })
+        });
+        const data = await resp.json();
+        alert(data.message || data.error);
+        await refreshLeads();
+        reloadJobs();
+    });
+    </script>
+    <script src="{{asset "/static/app.js"}}"></script>
+    <script src="{{asset "/static/prospecting.js"}}"></script>
+    <script src="{{asset "/static/mobile.js"}}" defer></script>
+</body>
+</html>

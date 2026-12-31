@@ -1,0 +1,17 @@
+services:
+  clanreach:
+    build: .
+    image: clanreach:local
+    container_name: clanreach
+    restart: unless-stopped
+    ports:
+      # 只让本机访问，外网访问要经过带 HTTPS 的反向代理。
+      - "127.0.0.1:8080:8080"
+    env_file: .env
+    environment:
+      BIND_HOST: 0.0.0.0
+      PORT: "8080"
+      DATABASE_PATH: /app/data/data.db
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads

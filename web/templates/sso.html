@@ -1,0 +1,52 @@
+{{define "ssofields"}}
+    <input type="hidden" name="key" value="{{.P.Key}}">
+    <div class="alert alert-warn small" role="alert" data-error hidden></div>
+    <div class="grid-2">
+        <label class="field">名称<input class="input" name="name" value="{{.P.Name}}" maxlength="40" placeholder="登录按钮上显示，例如 Google" required></label>
+        <label class="field">类型<select class="select" name="kind">
+            <option value="oidc"{{if eq .P.Kind "oidc"}} selected{{end}}>标准 OIDC（推荐）</option>
+            <option value="oauth2"{{if eq .P.Kind "oauth2"}} selected{{end}}>普通 OAuth2</option>
+        </select></label>
+    </div>
+    <label class="field">回调地址<input class="input" value="{{.Callback}}" readonly data-callback><span class="hint">先把它填到对方后台的 Redirect URI 里</span></label>
+    <label class="field" data-kind="oidc">Issuer<input type="url" class="input" name="issuer" value="{{.P.Issuer}}" placeholder="https://accounts.google.com"><span class="hint">对方的网址，其他地址会自动读取</span></label>
+    <div class="grid-2">
+        <label class="field">Client ID<input class="input" name="client_id" value="{{.P.ClientID}}" autocomplete="off" required></label>
+        <label class="field">Client Secret<input type="password" class="input" name="client_secret" autocomplete="new-password" placeholder="{{if .HasSecret}}已设置，不改就留空{{end}}"></label>
+    </div>
+    <div class="grid-2" data-kind="oauth2">
+        <label class="field">授权地址<input type="url" class="input" name="auth_url" value="{{.P.AuthURL}}" placeholder="https://example.com/oauth/authorize"></label>
+        <label class="field">令牌地址<input type="url" class="input" name="token_url" value="{{.P.TokenURL}}" placeholder="https://example.com/oauth/token"></label>
+        <label class="field">用户信息地址<input type="url" class="input" name="userinfo_url" value="{{.P.UserinfoURL}}" placeholder="https://api.example.com/user"></label>
+        <label class="field">用户编号是哪个字段<input class="input" name="subject_field" value="{{.P.SubjectField}}" placeholder="id"><span class="hint">要选永远不变的，不能用邮箱或用户名</span></label>
+    </div>
+    <details class="fold"><summary class="small">更多</summary><div class="grid-2" style="margin-top:12px">
+        <label class="field">Scope<input class="input" name="scopes" value="{{.P.Scopes}}" placeholder="openid profile email"></label>
+        <label class="field">邮箱是哪个字段<input class="input" name="email_field" value="{{.P.EmailField}}" placeholder="email"><span class="hint">只用来显示</span></label>
+    </div></details>
+    <label class="check"><input type="checkbox" name="enabled"{{if .P.Enabled}} checked{{end}}> 在登录页显示</label>
+{{end}}
+{{template "head" .Title}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "settings" $}}
+    <main class="main">
+        <div class="page page-narrow">
+            <div class="page-head"><div><h1>第三方登录</h1><div class="small muted" style="margin-top:4px">支持 Google、Microsoft Entra ID、Keycloak、Authentik 等标准身份源。<a href="/settings#security">返回设置</a></div></div></div>
+            <div class="alert alert-info small">第三方账号要本人先在「我的账号」里绑定，才能登录。邮箱一样也不会自动合并，免得别人用同名邮箱冒充。</div>
+            {{range .Rows}}<form class="card stack js-sso">
+                <h2 class="set-h">{{.P.Name}} {{if .P.Enabled}}<span class="tag tag-ok">已启用</span>{{else}}<span class="tag tag-muted">已停用</span>{{end}}</h2>
+                {{template "ssofields" .}}
+                <div class="row" style="gap:8px"><button class="btn btn-primary btn-sm">保存</button><button type="button" class="btn btn-ghost btn-sm danger-text" data-account="/api/settings/sso/{{.P.Key}}/remove" data-ask="删除「{{.P.Name}}」？所有人和它的绑定都会一起删掉，不能恢复。">删除</button></div>
+            </form>{{end}}
+            <form class="card stack js-sso">
+                <h2 class="set-h">添加登录方式</h2>
+                {{template "ssofields" .New}}
+                <div><button class="btn btn-primary btn-sm">检查并保存</button></div>
+            </form>
+        </div>
+    </main>
+</div>
+{{template "foot"}}
+</body>
+</html>

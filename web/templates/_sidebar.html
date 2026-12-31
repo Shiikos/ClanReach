@@ -1,0 +1,40 @@
+{{define "head"}}<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.}} · {{appName}}</title>
+    <link rel="stylesheet" href="{{asset "/static/style.css"}}">
+</head>{{end}}
+
+{{define "foot"}}
+    <a class="help-fab" href="/guide" aria-label="使用说明" title="使用说明">?</a>
+    <script src="{{asset "/static/app.js"}}"></script>
+    <script src="{{asset "/static/mobile.js"}}"></script>
+    <script src="{{asset "/static/auth.js"}}"></script>{{end}}
+
+{{define "trialbar"}}{{if trialOn}}<div class="trial-bar" role="status">试用模式：信不会发给客户。<a href="/settings#trial" data-admin>去设置</a></div>{{end}}{{end}}
+
+{{define "sidebar"}}{{$a := .Active}}{{template "trialbar"}}{{/* 没有权限的人不显示导出、删除这类按钮；真正的限制在服务端 */}}{{if not (.Me.Can "data.admin")}}<style>[data-admin] { display: none !important; }</style>{{end}}
+        <aside class="sidebar" aria-label="主导航">
+            <a href="/" class="brand">
+                <span class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></span>
+                <span class="brand-text"><strong>{{appName}}</strong><small>开发信 · 回信 · 跟进</small></span>
+            </a>
+            <a href="/" class="nav-link{{if eq $a "home"}} active{{end}}"{{if eq $a "home"}} aria-current="page"{{end}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path></svg><span class="grow">首页</span></a>
+            <a href="/campaigns" class="nav-link{{if eq $a "rounds"}} active{{end}}"{{if eq $a "rounds"}} aria-current="page"{{end}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path></svg><span class="grow">轮次</span></a>
+            <a href="/replies" class="nav-link{{if eq $a "replies"}} active{{end}}"{{if eq $a "replies"}} aria-current="page"{{end}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg><span class="grow">回信</span>{{with navUnreadReplies .Me}}<span class="nav-count" aria-label="{{.}} 封待处理">{{.}}</span>{{end}}</a>
+            <a href="/customers" class="nav-link{{if eq $a "customers"}} active{{end}}"{{if eq $a "customers"}} aria-current="page"{{end}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18"></path><path d="M5 9V20h14V9"></path><path d="m3 9 2-5h14l2 5"></path><path d="M10 20v-5h4v5"></path></svg><span class="grow">客户</span></a>
+            <a href="/reminders" class="nav-link{{if eq $a "reminders"}} active{{end}}"{{if eq $a "reminders"}} aria-current="page"{{end}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2"></path><path d="m5 3-3 3"></path><path d="m19 3 3 3"></path></svg><span class="grow">提醒</span>{{with navDueReminders .Me}}<span class="nav-count" aria-label="{{.}} 条到期">{{.}}</span>{{end}}</a>
+            <a href="/analytics" class="nav-link{{if eq $a "stats"}} active{{end}}"{{if eq $a "stats"}} aria-current="page"{{end}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"></path><path d="M10 20V4"></path><path d="M16 20v-7"></path><path d="M22 20H2"></path></svg><span class="grow">统计</span></a>
+            <div class="nav-spacer"></div>
+            <a href="/guide" class="nav-link{{if eq $a "guide"}} active{{end}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8"></path><path d="M12 17h.01"></path></svg><span class="grow">使用说明</span></a>
+            <a href="/mailbox" class="nav-link{{if eq $a "mailbox"}} active{{end}}"{{if eq $a "mailbox"}} aria-current="page"{{end}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg><span class="grow">我的邮箱</span></a>
+            {{if .Me.Can "users.manage"}}<a href="/users" class="nav-link{{if eq $a "users"}} active{{end}}"{{if eq $a "users"}} aria-current="page"{{end}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><path d="M16 5a3.5 3.5 0 0 1 0 6.5"></path><path d="M18.5 14.5A6.5 6.5 0 0 1 21.5 20"></path></svg><span class="grow">用户管理</span></a>{{end}}
+            {{if .Me.Can "settings.manage"}}<a href="/settings" class="nav-link{{if eq $a "settings"}} active{{end}}"{{if eq $a "settings"}} aria-current="page"{{end}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="m4.9 4.9 2.1 2.1"></path><path d="m17 17 2.1 2.1"></path><path d="M2 12h3"></path><path d="M19 12h3"></path><path d="m4.9 19.1 2.1-2.1"></path><path d="m17 7 2.1-2.1"></path></svg><span class="grow">设置</span></a>{{end}}
+            {{with .Me}}<div class="nav-user">
+                <a href="/account"{{if eq $a "account"}} aria-current="page"{{end}}><span class="nav-avatar" aria-hidden="true">{{.Initial}}</span><span class="nav-user-text"><strong>{{.Name}}</strong><small>我的账号</small></span></a>
+                <button type="button" class="btn btn-ghost btn-sm" data-logout>退出</button>
+            </div>{{end}}
+        </aside>
+{{end}}

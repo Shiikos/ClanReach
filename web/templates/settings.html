@@ -1,0 +1,392 @@
+{{template "head" "设置"}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "settings" $}}
+    <main class="main">
+        <div class="page page-narrow">
+            <div class="page-head"><div><h1>设置</h1><div class="small muted" style="margin-top:4px">改完点保存就生效，不用重启。发信邮箱和签名在<a href="/mailbox">我的邮箱</a>。</div></div></div>
+            {{if .Saved}}<div class="alert alert-success">已保存。</div>{{end}}{{if .NoSearch}}<div class="alert alert-error">选的搜索服务还没有能用的密钥，联网搜索暂时用不了。<a href="#sources">去填上</a></div>{{end}}
+
+            <form method="POST" action="/settings" class="stack" id="settings-form">
+                <input type="hidden" name="unsubscribe_present" value="1">
+
+                <section class="card stack" id="ai" aria-labelledby="h-ai">
+                    <h2 id="h-ai" class="set-h">AI</h2>
+                    <div class="grid-2">
+                        <label class="field">服务商<select class="select" id="ai_provider" name="ai_provider">
+                            <option value="deepseek" {{if or (eq .Settings.AIProvider "deepseek") (eq .Settings.AIProvider "")}}selected{{end}}>DeepSeek（或其他 OpenAI 兼容）</option>
+                            <option value="azure" {{if eq .Settings.AIProvider "azure"}}selected{{end}}>Azure OpenAI</option>
+                            <option value="gemini" {{if eq .Settings.AIProvider "gemini"}}selected{{end}}>Gemini（API 密钥）</option>
+                            <option value="vertex" {{if eq .Settings.AIProvider "vertex"}}selected{{end}}>Vertex AI（服务账号）</option>
+                        </select></label>
+                        <div data-prov="deepseek azure"><label class="field">密钥<input type="password" class="input" name="deepseek_api_key"{{if .Settings.HasDeepSeekKey}} data-secret="deepseek_api_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasDeepSeekKey}}已设置，不改就留空{{else}}sk-…{{end}}"></label></div>
+                        <div data-prov="gemini"><label class="field">密钥<input type="password" class="input" name="gemini_api_key"{{if .Settings.HasGeminiKey}} data-secret="gemini_api_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasGeminiKey}}已设置，不改就留空{{else}}Google AI Studio 里创建的密钥{{end}}"></label></div>
+                        <div data-prov="vertex"><label class="field">服务账号密钥（JSON）<textarea class="textarea" name="vertex_credentials"{{if .Settings.HasVertexKey}} data-secret="vertex_credentials"{{end}} rows="2" autocomplete="off" spellcheck="false" placeholder="{{if .Settings.HasVertexKey}}已设置{{if .Settings.VertexAccount}}（{{.Settings.VertexAccount}}）{{end}}，不改就留空{{else}}把 GCP 下载的 JSON 整个粘进来，账号要有 Vertex AI User 权限{{end}}"></textarea></label></div>
+                    </div>
+                    <div class="grid-2" data-prov="azure">
+                        <label class="field">Azure Endpoint<input type="url" class="input" name="azure_endpoint" value="{{.Settings.AzureEndpoint}}" placeholder="https://YOUR-RESOURCE.openai.azure.com/"></label>
+                        <label class="field">API Version<input class="input" name="azure_api_version" value="{{.Settings.AzureAPIVersion}}" placeholder="2024-02-15-preview"></label>
+                    </div>
+                    <div class="grid-2" data-prov="vertex">
+                        <label class="field">项目 ID<input class="input" name="vertex_project" value="{{.Settings.VertexProject}}" placeholder="不填就用密钥里的项目"></label>
+                        <label class="field">区域<input class="input" name="vertex_location" value="{{.Settings.VertexLocation}}" placeholder="global"></label>
+                    </div>
+                    <div><button type="button" class="btn btn-outline btn-sm" id="test-ai-btn">测试 AI 连接</button> <span class="tiny muted">先保存再测试。</span></div>
+                    <p class="small muted">整理名单、判断回信、个性化开头用的模型（便宜的就行）：</p>
+                    <div class="grid-2">
+                        <label class="field" data-prov="deepseek">分析用模型<input class="input" name="deepseek_model" value="{{.Settings.DeepSeekModel}}" placeholder="deepseek-chat"></label>
+                        <label class="field" data-prov="azure">分析用模型（部署名）<input class="input" name="azure_deployment" value="{{.Settings.AzureDeploy}}" placeholder="例如 gpt-4o-mini"></label>
+                        <label class="field" data-prov="gemini">分析用模型<input class="input" name="gemini_model" value="{{.Settings.GeminiModel}}" placeholder="不填用 gemini-2.5-flash"></label>
+                        <label class="field" data-prov="vertex">分析用模型<input class="input" name="vertex_model" value="{{.Settings.VertexModel}}" placeholder="不填用 gemini-2.5-flash"></label>
+                    </div>
+
+                    <input type="hidden" name="auto_grade_present" value="1">
+                    <label class="check"><input type="checkbox" id="auto_grade_on" name="auto_grade_on" value="1" {{if gt .Settings.AutoGradeDaily 0}}checked{{end}}> 每天自动给没评级的客户评级</label>
+                    <label class="field" id="auto-grade-n" {{if le .Settings.AutoGradeDaily 0}}hidden{{end}}>每天最多评几家<input type="number" class="input" name="auto_grade_daily" value="{{if gt .Settings.AutoGradeDaily 0}}{{.Settings.AutoGradeDaily}}{{else}}20{{end}}" min="1" max="1000" style="max-width:160px"><span class="hint">会花 AI 费用</span></label>
+
+                    <h3 class="set-h" style="font-size:15px;margin-top:8px">写信、改信、起草回复</h3>
+                    <p class="small muted">可以用另一家 AI，各自填地址、密钥和模型。</p>
+                    <div class="grid-2">
+                        <label class="field">写信用的服务商<select class="select" id="writing_ai_provider" name="writing_ai_provider">
+                            <option value="" {{if eq .Settings.WritingProvider ""}}selected{{end}}>和上面同一家</option>
+                            <option value="deepseek" {{if eq .Settings.WritingProvider "deepseek"}}selected{{end}}>DeepSeek</option>
+                            <option value="openai" {{if eq .Settings.WritingProvider "openai"}}selected{{end}}>OpenAI（或其他 OpenAI 兼容）</option>
+                            <option value="azure" {{if eq .Settings.WritingProvider "azure"}}selected{{end}}>Azure OpenAI</option>
+                            <option value="gemini" {{if eq .Settings.WritingProvider "gemini"}}selected{{end}}>Gemini（API 密钥）</option>
+                            <option value="vertex" {{if eq .Settings.WritingProvider "vertex"}}selected{{end}}>Vertex AI（服务账号）</option>
+                        </select></label>
+                        <label class="field">写信用模型<input class="input" name="ai_writing_model" value="{{.Settings.AIWritingModel}}" placeholder="不填就用默认模型"></label>
+                    </div>
+                    <div class="grid-2" data-wprov="deepseek openai azure gemini">
+                        <label class="field">写信用的密钥<input type="password" class="input" name="writing_ai_key"{{if .Settings.HasWritingKey}} data-secret="writing_ai_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasWritingKey}}已设置，不改就留空{{else}}填这家的 API 密钥{{end}}"></label>
+                        <label class="field" data-wprov="openai">接口地址<input type="url" class="input" name="writing_ai_base_url" value="{{.Settings.WritingBaseURL}}" placeholder="https://api.openai.com/v1"></label>
+                    </div>
+                    <div data-wprov="vertex"><label class="field">写信用的服务账号密钥（JSON）<textarea class="textarea" name="writing_ai_key"{{if .Settings.HasWritingKey}} data-secret="writing_ai_key"{{end}} rows="2" autocomplete="off" spellcheck="false" placeholder="{{if .Settings.HasWritingKey}}已设置，不改就留空{{else}}把 GCP 下载的 JSON 整个粘进来{{end}}"></textarea></label></div>
+                    <div class="grid-2" data-wprov="azure">
+                        <label class="field">Azure Endpoint<input type="url" class="input" name="writing_azure_endpoint" value="{{.Settings.WritingAzureEndpoint}}" placeholder="https://YOUR-RESOURCE.openai.azure.com/"></label>
+                        <label class="field">API Version<input class="input" name="writing_azure_api_version" value="{{.Settings.WritingAzureAPIVersion}}" placeholder="2024-02-15-preview"></label>
+                    </div>
+                    <div class="grid-2" data-wprov="vertex">
+                        <label class="field">项目 ID<input class="input" name="writing_vertex_project" value="{{.Settings.WritingVertexProject}}" placeholder="不填就用密钥里的项目"></label>
+                        <label class="field">区域<input class="input" name="writing_vertex_location" value="{{.Settings.WritingVertexLocation}}" placeholder="global"></label>
+                    </div>
+                    <p class="tiny muted">用 Azure 时，模型填部署名。「测试 AI 连接」会把分析和写信两家都试一遍。</p>
+                </section>
+
+                <section class="card stack" id="unsubscribe" aria-labelledby="h-unsub">
+                    <h2 id="h-unsub" class="set-h">退订和寄件地址</h2>
+                    <p class="small muted">一次发给一个以上的人时，信末一定会带退订链接和寄件地址。美国等很多国家的法律要求这样做。</p>
+                    <label class="field">寄件地址（英文）<textarea class="textarea" name="postal_address" rows="2" placeholder="Your Company, 123 Main St, Springfield, IL 62701, USA">{{.Settings.PostalAddress}}</textarea><span class="hint">公司的真实通信地址，也可以是信箱。没填就不能群发</span></label>
+                    <label class="check"><input type="checkbox" name="unsubscribe_link" value="1" {{if .Settings.UnsubscribeLink}}checked{{end}}> 只发给一个人的信也带退订链接</label>
+                    {{if .IsLocalBaseURL}}<p class="tiny warn-text">现在的公网地址是本机地址，退订链接打不开，所以不能群发。到下面「公网地址」里填好后才行。</p>{{end}}
+                </section>
+
+                <section class="card stack" id="sales" aria-labelledby="h-sales">
+                    <h2 id="h-sales" class="set-h">转给销售</h2>
+                    <p class="small muted">在回信页点「转给销售」时，可以从这里填的邮箱里选。</p>
+                    <label class="field">销售邮箱（一行一个）<textarea class="textarea" name="sales_emails" rows="2" placeholder="sales@yourcompany.com">{{.Settings.SalesEmails}}</textarea></label>
+                </section>
+
+                <section class="card stack" id="industry" aria-labelledby="h-industry">
+                    <h2 id="h-industry" class="set-h">行业和时区</h2>
+                    <p class="small muted">AI 写信、找新客户、判断客户合不合适时都按这里来。</p>
+                    <div class="choice-grid" role="radiogroup" aria-label="行业">
+                        <label class="choice-card"><input type="radio" name="industry" value="generic" {{if ne .Settings.Industry "jewelry"}}checked{{end}}><span class="t">通用</span><span class="d">不限行业，自己填卖什么、卖给谁</span></label>
+                        <label class="choice-card"><input type="radio" name="industry" value="jewelry" {{if eq .Settings.Industry "jewelry"}}checked{{end}}><span class="t">珠宝</span><span class="d">带珠宝店搜索词和采购季提醒</span></label>
+                    </div>
+                    <div class="grid-2" id="industry-own" {{if eq .Settings.Industry "jewelry"}}hidden{{end}}>
+                        <label class="field">卖什么（英文）<input class="input" name="industry_goods" value="{{.Settings.IndustryGoods}}" placeholder="home decor"><span class="hint">用来搜索客户，例如 home decor、pet supplies</span></label>
+                        <label class="field">客户类型（英文）<input class="input" name="industry_customer" value="{{.Settings.IndustryCustomer}}" placeholder="gift shop"><span class="hint">例如 gift shop、pet store；不填就按「卖什么」推断</span></label>
+                    </div>
+                    <label class="field">时区<select class="select" id="timezone" name="timezone" style="max-width:360px">
+                        {{range .Zones}}<option value="{{.Name}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>
+                        {{end}}</select><span class="hint">定时发送、日历和页面上的时间都按它显示</span></label>
+                </section>
+
+                <section class="card stack" id="brand" aria-labelledby="h-brand">
+                    <h2 id="h-brand" class="set-h">我的品牌和产品介绍</h2>
+                    <p class="small muted">AI 写信、分析客户时都会参考这里。</p>
+                    <div class="grid-2">
+                        <label class="field">品牌网址<input class="input" name="brand_reference_url" value="{{.Settings.BrandReferenceURL}}" placeholder="https://"></label>
+                    </div>
+                    <label class="field">品牌调性（AI 判断客户合不合适时看）<textarea class="textarea" name="brand_profile" rows="3" placeholder="定位、客群、价位、风格">{{.Settings.BrandProfile}}</textarea></label>
+                    <label class="field">产品介绍和卖点（AI 写信时看）<textarea class="textarea" name="product_context" rows="4" placeholder="产品优势、公司背景、主推卖点">{{.Settings.ProductContext}}</textarea></label>
+                </section>
+
+                <section class="card stack" id="offers" aria-labelledby="h-hooks">
+                    <h2 id="h-hooks" class="set-h">钩子库</h2>
+                    <p class="small muted">写信时可以一键插入的一句话，系统会统计每句的回复率。每行一条，写成「名字：整句」。</p>
+                    <textarea class="textarea" name="offer_library" rows="4" aria-label="钩子，一行一个">{{.OfferLibrary}}</textarea>
+                    {{if .Offers}}<div class="tiny muted" style="line-height:1.8">{{range $i, $o := .Offers}}{{if $i}}　｜　{{end}}{{$o.Name}} · {{if $o.Sent}}用了 {{$o.Sent}} 次 · 回复 {{$o.Replied}} · {{$o.ReplyRate}}{{else}}还没用过{{end}}{{end}}</div>{{end}}
+                </section>
+
+                <section class="card stack" aria-labelledby="h-dup">
+                    <h2 id="h-dup" class="set-h">客户数据维护</h2>
+                    <div class="row between" style="gap:12px"><span class="small">找出同一家店被导入多次的情况（同域名、同电话），合并成一家。</span><a class="btn btn-outline btn-sm" href="/settings/duplicates">查找相似客户</a></div>
+                </section>
+
+                <section class="card stack" id="backup" aria-labelledby="h-backup">
+                    <h2 id="h-backup" class="set-h">自动备份</h2>
+                    <div class="row between" style="gap:12px"><span class="small">每天备份一次数据库、图片和附件，不用停程序。</span><a class="btn btn-outline btn-sm" href="/settings/backup">设置和下载</a></div>
+                </section>
+
+                <section class="card stack" id="sources" aria-labelledby="h-src">
+                    <h2 id="h-src" class="set-h">搜索服务和数据源</h2>
+                    <p class="small muted">补全、AI 评级、查店和找新客户都用这里选的搜索服务，保存后马上生效。Google Places 用来找实体店；Hunter 只在网站上找不到邮箱时才用。</p>
+                    {{range .Troubles}}<p class="small danger-text">{{.}}。</p>{{end}}
+                    <div class="grid-2">
+                        <label class="field">搜索服务<select class="select" id="search_provider" name="search_provider">
+                            <option value="tavily" {{if eq .Settings.SearchProvider "tavily"}}selected{{end}}>Tavily</option>
+                            <option value="deepseek" {{if eq .Settings.SearchProvider "deepseek"}}selected{{end}}>DeepSeek</option>
+                            <option value="serper" {{if eq .Settings.SearchProvider "serper"}}selected{{end}}>Serper</option>
+                            <option value="exa" {{if eq .Settings.SearchProvider "exa"}}selected{{end}}>Exa</option>
+                        </select></label>
+                        <label class="field" data-sprov="tavily">Tavily 密钥<input type="password" class="input" name="tavily_api_key"{{if .Settings.HasTavilyKey}} data-secret="tavily_api_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasTavilyKey}}已设置，不改就留空{{else}}未设置{{end}}"></label>
+                        <label class="field" data-sprov="deepseek">DeepSeek 搜索密钥<input type="password" class="input" name="deepseek_search_key"{{if .Settings.HasDeepSeekSearch}} data-secret="deepseek_search_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasDeepSeekSearch}}已设置，不改就留空{{else}}{{if .Settings.DeepSeekSearchFromAI}}留空则用 AI 的密钥{{else}}填 DeepSeek 官方的密钥{{end}}{{end}}"></label>
+                        <label class="field" data-sprov="serper">Serper 密钥<input type="password" class="input" name="serper_api_key"{{if .Settings.HasSerperKey}} data-secret="serper_api_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasSerperKey}}已设置，不改就留空{{else}}未设置{{end}}"></label>
+                        <label class="field" data-sprov="exa">Exa 密钥<input type="password" class="input" name="exa_api_key"{{if .Settings.HasExaKey}} data-secret="exa_api_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasExaKey}}已设置，不改就留空{{else}}未设置{{end}}"></label>
+                        <label class="field">Google Places<input type="password" class="input" name="google_places_api_key"{{if .Settings.HasGooglePlacesKey}} data-secret="google_places_api_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasGooglePlacesKey}}已设置，不改就留空{{else}}未设置{{end}}"></label>
+                        <label class="field">Hunter.io<input type="password" class="input" name="hunter_api_key"{{if .Settings.HasHunterKey}} data-secret="hunter_api_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasHunterKey}}已设置，不改就留空{{else}}未设置{{end}}"></label>
+                        <label class="field">Store Leads（较贵，可不填）<input type="password" class="input" name="store_leads_api_key"{{if .Settings.HasStoreLeadsKey}} data-secret="store_leads_api_key"{{end}} autocomplete="off" placeholder="{{if .Settings.HasStoreLeadsKey}}已设置，不改就留空{{else}}未设置{{end}}"></label>
+                    </div>
+                    <p class="tiny muted">Google Places 要开启 Places API (New)，密钥的应用限制选「IP 地址」（服务器出口 IP）或「无」，不要选「HTTP 引荐来源」，不然会报 403。</p>
+                    <div class="row" style="gap:8px"><button type="button" class="btn btn-outline btn-sm" id="test-places-btn">测试 Places</button><button type="button" class="btn btn-outline btn-sm" id="test-hunter-btn">测试 Hunter</button></div>
+                </section>
+
+                <section class="card stack" id="mcp" aria-labelledby="h-mcp">
+                    <h2 id="h-mcp" class="set-h">AI 助手接入（MCP）</h2>
+                    <p class="small">让你自己的 AI 助手查活动、看回信、建草稿。发信和回复客户前，AI 会先给你看预览，你同意才会发。不能删除任何数据。接入地址：<code>{{.Settings.MCPURL}}</code></p>
+                    <p class="tiny muted">在 AI 助手里添加「远程 MCP 服务器 / Streamable HTTP」，请求头加 Authorization: Bearer 令牌。</p>
+                    <div class="row" style="gap:8px">
+                        <span id="mcp-status">{{if .Settings.MCPEnabled}}<span class="tag tag-ok">已启用</span>{{else}}<span class="tag tag-muted">未启用</span>{{end}}</span>
+                        <button type="button" class="btn btn-outline btn-sm" id="mcp-token-btn">{{if .Settings.MCPEnabled}}重新生成令牌{{else}}生成令牌并启用{{end}}</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="mcp-revoke-btn" {{if not .Settings.MCPEnabled}}hidden{{end}}>停用</button>
+                    </div>
+                    <div id="mcp-token-box" class="alert alert-warn" hidden style="overflow-wrap:anywhere">新令牌只显示这一次，请马上复制到 AI 助手里，旧令牌已经失效：<br><code id="mcp-token-value"></code></div>
+                </section>
+
+                <section class="card stack" id="phone" aria-labelledby="h-phone">
+                    <input type="hidden" name="hideck_present" value="1">
+                    <h2 id="h-phone" class="set-h">网页电话（HiDeck）</h2>
+                    <div class="row" style="gap:10px">
+                        {{if and .Phone.URL .Phone.HasPass}}<span>客户详情里可以一键打电话</span><span class="tag tag-ok">已设置</span>
+                        {{else}}<span class="muted">还没接上，客户详情里不会出现「打电话」按钮</span><span class="tag tag-muted">未设置</span>{{end}}
+                    </div>
+                    <p class="small muted">填 HiDeck 的网址和登录账号。电话从 HiDeck 的 4G 模块打出去，声音走你电脑的麦克风和耳机。</p>
+                    <label class="field">HiDeck 地址<input class="input" id="hideck_url" name="hideck_url" value="{{.Phone.URL}}" placeholder="http://localhost:7575"></label>
+                    <div class="grid-2">
+                        <label class="field">用户名<input class="input" id="hideck_user" name="hideck_user" value="{{.Phone.User}}" placeholder="admin" autocomplete="off"></label>
+                        <label class="field">密码<input type="password" class="input" id="hideck_pass" name="hideck_pass"{{if .Phone.HasPass}} data-secret="hideck_pass"{{end}} autocomplete="new-password" placeholder="{{if .Phone.HasPass}}已设置，不改就留空{{else}}未设置{{end}}"></label>
+                    </div>
+                    <label class="field">用哪个模块打<select class="select" id="hideck_device" name="hideck_device" style="max-width:360px">
+                        <option value="auto">自动（第一个能打电话的）</option>
+                        {{if .Phone.Device}}<option value="{{.Phone.Device}}" selected>{{.Phone.Device}}</option>{{end}}
+                    </select><span class="hint">点「测试连接」后，这里会列出 HiDeck 里的模块</span></label>
+                    <div><button type="button" class="btn btn-outline btn-sm" id="test-phone-btn">测试连接</button></div>
+                </section>
+
+                <section class="card stack" id="call-assist" aria-labelledby="h-assist">
+                    <input type="hidden" name="call_assist_present" value="1">
+                    <h2 id="h-assist" class="set-h">通话助手（实时文字稿和建议回复）</h2>
+                    <label class="row" style="gap:8px"><input type="checkbox" name="call_assist_on" value="1" {{if .Assist.On}}checked{{end}}> 打电话时，把双方说的话转成中英对照文字稿，并给两条建议回复</label>
+                    <p class="small muted">只听对方，不录你说的话。语音识别用 DeepSeek，约 0.8 元 / 小时；每句话说完一两秒后整句出现。文字稿会存进这家店的通话记录。</p>
+                    <label class="field">语音识别用的 DeepSeek 密钥
+                        <input type="password" class="input" id="call_asr_key" name="call_asr_key"{{if .Assist.OwnKey}} data-secret="call_asr_key"{{end}} autocomplete="new-password" placeholder="{{if .Assist.OwnKey}}已单独设置，不改就留空{{else if eq .Assist.KeyFrom "analysis"}}留空就用上面 AI 设置里的 DeepSeek 密钥{{else if eq .Assist.KeyFrom "writing"}}留空就用写信用的 DeepSeek 密钥{{else}}未设置：填 DeepSeek 开放平台的 API 密钥{{end}}">
+                    </label>
+                    <div class="grid-2">
+                        <label class="field">翻译和建议回复用的模型<select class="select" id="call_ai_provider" name="call_ai_provider">
+                            <option value="" {{if eq .Assist.AI ""}}selected{{end}}>和写信用的一样</option>
+                            <option value="analysis" {{if eq .Assist.AI "analysis"}}selected{{end}}>和分析用的一样</option>
+                            <option value="deepseek" {{if eq .Assist.AI "deepseek"}}selected{{end}}>单独配置：DeepSeek</option>
+                            <option value="openai" {{if eq .Assist.AI "openai"}}selected{{end}}>单独配置：OpenAI 兼容接口</option>
+                            <option value="gemini" {{if eq .Assist.AI "gemini"}}selected{{end}}>单独配置：Gemini（AI Studio）</option>
+                        </select></label>
+                        <label class="field js-assist-own">模型<input class="input" name="call_ai_model" value="{{.Assist.AIModel}}" placeholder="留空用默认（deepseek-chat / gemini-2.5-flash）"></label>
+                    </div>
+                    <div class="grid-2 js-assist-own">
+                        <label class="field">密钥<input type="password" class="input" name="call_ai_key"{{if .Assist.HasAIKey}} data-secret="call_ai_key"{{end}} autocomplete="new-password" placeholder="{{if .Assist.HasAIKey}}已设置，不改就留空{{else}}DeepSeek 可留空，用上面语音识别的密钥{{end}}"></label>
+                        <label class="field js-assist-base">接口地址<input class="input" name="call_ai_base_url" value="{{.Assist.AIBaseURL}}" placeholder="https://…/v1"></label>
+                    </div>
+                    <p class="tiny muted">建议回复要快，选便宜、快的模型就够（比如 deepseek-chat）。改了模型先保存，再点测试。</p>
+                    <div><button type="button" class="btn btn-outline btn-sm" id="test-assist-btn">测试通话助手</button></div>
+                </section>
+
+                <section class="card stack" id="advanced" aria-labelledby="h-adv">
+                    <h2 id="h-adv" class="set-h">公网地址和发送速度</h2>
+                    {{if .IsLocalBaseURL}}<div class="alert alert-warn small">现在的公网地址是本机地址，只适合本机测试。真实发信要填 HTTPS 公网地址，不然打开和退订都记不到。</div>{{end}}
+                    <div class="grid-2">
+                        <label class="field">公网地址<input type="url" class="input" name="base_url" value="{{.Settings.BaseURL}}" placeholder="https://your-domain.com"><span class="hint">追踪图片和退订链接用它，要用 HTTPS</span></label>
+                        <label class="field">每封间隔（秒）<input type="number" class="input" name="send_interval_s" value="{{.Settings.SendIntervalS}}" min="2" max="3600" step="any"><span class="hint">最快 2 秒一封，太快容易被邮箱限制</span></label>
+                    </div>
+                    <div class="small">打开记录明细、发送失败和系统记录都在 <a href="/logs">日志</a> 里。</div>
+                </section>
+
+                <section class="card stack" id="security" aria-labelledby="h-sec">
+                    <input type="hidden" name="security_present" value="1">
+                    <h2 id="h-sec" class="set-h">登录和安全</h2>
+                    <div class="grid-2">
+                        <label class="field">多久没用就退出（小时）<input type="number" class="input" name="session_idle_hours" value="{{.SessionIdle}}" min="1" max="720" required></label>
+                        <label class="field">最多保持登录几天<input type="number" class="input" name="session_max_days" value="{{.SessionMax}}" min="1" max="90" required></label>
+                    </div>
+                    <label class="field">反向代理的 IP 或网段<input class="input" name="trusted_proxies" value="{{.Proxies}}" placeholder="172.16.0.0/12"><span class="hint">用了 Nginx、Caddy 之类才填，系统才能认出访客真正的 IP</span></label>
+                    <details class="fold">
+                        <summary class="small">Passkey 绑定的域名（一般不用填）</summary>
+                        <div class="grid-2" style="margin-top:12px">
+                            <label class="field">域名<input class="input" name="webauthn_rp_id" value="{{.RPID}}" placeholder="crm.example.com" {{if .RPLocked}}readonly{{end}}><span class="hint">不填就用公网地址的域名。改了以后，以前加的 Passkey 都要重新加</span></label>
+                            <label class="field">允许的网址<input class="input" name="webauthn_origins" value="{{.RPOrigins}}" placeholder="https://crm.example.com" {{if .RPLocked}}readonly{{end}}><span class="hint">多个用逗号隔开</span></label>
+                        </div>
+                        {{if .RPLocked}}<p class="tiny warn-text">由服务器的环境变量 WEBAUTHN_RP_ID 设定，这里改不了。</p>{{end}}
+                    </details>
+                    {{if .Me.Can "users.manage"}}<div class="small">用 Google、Microsoft 等账号登录，在 <a href="/settings/sso">第三方登录</a> 里设置。</div>{{end}}
+                </section>
+
+                <section class="card stack" id="trial" aria-labelledby="h-trial">
+                    <input type="hidden" name="trial_present" value="1">
+                    <h2 id="h-trial" class="set-h">试用模式</h2>
+                    <p class="small muted">刚装好想先试试时打开。信和电话都不会到客户那里。</p>
+                    <label class="check"><input type="checkbox" id="trial_on" name="trial_on" value="1" {{if .Settings.TrialOn}}checked{{end}} {{if .Settings.TrialLocked}}disabled{{end}}> 打开试用模式</label>
+                    <div class="grid-2">
+                        <label class="field">所有信只发到这个邮箱<input type="email" class="input" name="trial_email" value="{{.Settings.TrialEmail}}" placeholder="me@example.com" {{if .Settings.TrialLocked}}disabled{{end}}></label>
+                        <label class="field">只许拨这些号码<input class="input" name="hideck_test_allowlist" value="{{.Phone.Allowlist}}" placeholder="+1 213-555-0101"><span class="hint">多个用逗号隔开，空着就一个都不拨</span></label>
+                    </div>
+                    {{if .Settings.TrialLocked}}<p class="tiny warn-text">试用模式由服务器的环境变量 TEST_REDIRECT_ALL_MAIL_TO 打开，这里关不掉。</p>{{end}}
+                </section>
+
+                <div class="save-bar"><button type="submit" class="btn btn-primary btn-lg">保存</button><span class="tiny muted">密码和密钥留空表示不改。</span></div>
+            </form>
+        </div>
+    </main>
+</div>
+<style>
+.set-h { font-size: 17px; }
+.sec { display: flex; gap: 8px; align-items: center; }
+.sec > :first-child { flex: 1; min-width: 0; }
+.save-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 14px 0; background: linear-gradient(to top, var(--bg) 70%, transparent); }
+[data-prov][hidden], [data-wprov][hidden], [data-sprov][hidden] { display: none !important; }
+</style>
+{{template "foot"}}
+<script>
+(function () {
+    const $ = (s) => document.querySelector(s);
+    // 行业：选「通用」才要自己填
+    document.querySelectorAll('[name="industry"]').forEach((r) => r.addEventListener('change', () => {
+        $('#industry-own').hidden = $('[name="industry"]:checked').value !== 'generic';
+    }));
+    // 时区：常用的在前面，浏览器认识的其他时区接在后面
+    if (Intl.supportedValuesOf) {
+        const tz = $('#timezone'), have = new Set([...tz.options].map((o) => o.value)), more = document.createElement('optgroup');
+        more.label = '其他时区';
+        Intl.supportedValuesOf('timeZone').forEach((z) => { if (!have.has(z)) more.append(new Option(z, z)); });
+        tz.append(more);
+    }
+
+    // AI 服务商：只显示这家要填的
+    function syncProv() {
+        const p = $('#ai_provider').value;
+        document.querySelectorAll('[data-prov]').forEach((el) => { el.hidden = !el.dataset.prov.split(' ').includes(p); });
+    }
+    $('#ai_provider').addEventListener('change', syncProv); syncProv();
+    // 搜索服务：只显示选的这家的密钥，别家填过的还留着
+    function syncSearch() {
+        const p = $('#search_provider').value;
+        document.querySelectorAll('[data-sprov]').forEach((el) => { el.hidden = el.dataset.sprov !== p; });
+    }
+    $('#search_provider').addEventListener('change', syncSearch); syncSearch();
+    // 写信用的服务商：只显示这家要填的；两个同名密钥框只提交看得见的那个
+    function syncWProv() {
+        const p = $('#writing_ai_provider').value;
+        document.querySelectorAll('[data-wprov]').forEach((el) => {
+            const on = p !== '' && el.dataset.wprov.split(' ').includes(p);
+            el.hidden = !on;
+            el.querySelectorAll('input,textarea').forEach((i) => { if (!i.closest('[data-wprov][hidden]')) i.disabled = false; else i.disabled = true; });
+        });
+    }
+    $('#writing_ai_provider').addEventListener('change', syncWProv); syncWProv();
+
+
+    // 自动评级：打开了才填家数
+    $('#auto_grade_on').addEventListener('change', function () { $('#auto-grade-n').hidden = !this.checked; });
+
+    // 已设置的密码和密钥旁边放「清除」，保存后才真的删掉
+    document.querySelectorAll('[data-secret]').forEach((inp) => {
+        const box = document.createElement('span'), btn = document.createElement('button'), flag = document.createElement('input'), old = inp.placeholder;
+        box.className = 'sec'; inp.replaceWith(box);
+        btn.type = 'button'; btn.className = 'btn btn-ghost btn-sm'; btn.textContent = '清除';
+        flag.type = 'hidden'; flag.name = 'clear_secret'; flag.value = inp.dataset.secret; flag.disabled = true;
+        box.append(inp, btn);
+        const set = (on) => { on ? box.append(flag) : flag.remove(); flag.disabled = !on; inp.placeholder = on ? '保存后清除' : old; btn.textContent = on ? '撤销' : '清除'; };
+        btn.addEventListener('click', (e) => { e.preventDefault(); inp.value = ''; set(btn.textContent === '清除'); });
+        inp.addEventListener('input', () => { if (inp.value) set(false); });
+    });
+
+    // 各种测试
+    function tester(sel, url, label) {
+        $(sel).addEventListener('click', async function () {
+            busy(this, true, label);
+            try { const d = await api.post(url); toast(d.message || '正常'); } catch (e) { toast(e.message, true); }
+            busy(this, false);
+        });
+    }
+    tester('#test-ai-btn', '/api/settings/test-ai', '测试中');
+    tester('#test-places-btn', '/api/settings/test-places', '测试中');
+    tester('#test-hunter-btn', '/api/settings/test-hunter', '测试中');
+    // 网页电话：用页面上现在填的值测试，不用先保存。
+    $('#test-phone-btn').addEventListener('click', async function () {
+        busy(this, true, '连接中');
+        try {
+            const d = await api.post('/api/settings/test-phone', { url: $('#hideck_url').value.trim(), user: $('#hideck_user').value.trim(), pass: $('#hideck_pass').value });
+            const dev = $('#hideck_device'), cur = dev.value;
+            [...dev.options].slice(1).forEach((o) => { if (o.value !== cur) o.remove(); });
+            (d.devices || []).forEach((x) => { const o = [...dev.options].find((o) => o.value === x.id); if (o) o.textContent = x.name; else dev.append(new Option(x.name, x.id)); });
+            toast(d.message || '正常', !!d.warn);
+        } catch (e) { toast(e.message, true); }
+        busy(this, false);
+    });
+
+    // 通话助手
+    function syncAssist() {
+        const p = $('#call_ai_provider').value, own = p === 'deepseek' || p === 'openai' || p === 'gemini';
+        document.querySelectorAll('.js-assist-own').forEach(function (el) { el.style.display = own ? '' : 'none'; });
+        document.querySelectorAll('.js-assist-base').forEach(function (el) { el.style.display = p === 'openai' ? '' : 'none'; });
+    }
+    $('#call_ai_provider').addEventListener('change', syncAssist); syncAssist();
+    $('#test-assist-btn').addEventListener('click', async function () {
+        busy(this, true, '测试中');
+        try {
+            const d = await api.post('/api/settings/test-assist', { asr_key: $('#call_asr_key').value.trim() });
+            toast(d.message || '正常');
+        } catch (e) { toast(e.message, true); }
+        busy(this, false);
+    });
+
+    // MCP 令牌
+    $('#mcp-token-btn').addEventListener('click', async function () {
+        if (this.textContent.includes('重新') && !confirm('重新生成后，正在用旧令牌的 AI 助手会连不上，要填新令牌。确定吗？')) return;
+        try {
+            const d = await sensitive(() => api.post('/api/settings/mcp-token'));
+            $('#mcp-token-value').textContent = d.token; $('#mcp-token-box').hidden = false;
+            $('#mcp-status').innerHTML = '<span class="tag tag-ok">已启用</span>'; $('#mcp-revoke-btn').hidden = false;
+            this.textContent = '重新生成令牌';
+        } catch (e) { toast(e.message, true); }
+    });
+    $('#mcp-revoke-btn').addEventListener('click', async function () {
+        if (!confirm('停用后，你的 AI 助手会连不上本系统。确定吗？')) return;
+        try {
+            await api.post('/api/settings/mcp-token/revoke');
+            $('#mcp-status').innerHTML = '<span class="tag tag-muted">未启用</span>'; $('#mcp-token-box').hidden = true;
+            $('#mcp-token-btn').textContent = '生成令牌并启用'; this.hidden = true;
+        } catch (e) { toast(e.message, true); }
+    });
+
+    // 从 #mcp、#offers 等链接进来时滚到那一块
+    function openHash() {
+        const el = location.hash && document.querySelector(location.hash);
+        if (!el) return;
+        if (el.tagName === 'DETAILS') el.open = true;
+        el.scrollIntoView({ block: 'start' });
+    }
+    openHash(); window.addEventListener('hashchange', openHash);
+})();
+</script>
+</body>
+</html>

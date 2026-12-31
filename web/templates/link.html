@@ -1,0 +1,22 @@
+{{template "head" "设置密码"}}
+<body class="auth-page">
+<main class="auth-box">
+    <div class="auth-brand">{{appName}}</div>
+    {{if .Bad}}<div class="card stack">
+        <h1 class="auth-title">打不开这个链接</h1>
+        <p class="small">{{.Bad}}</p>
+        <a class="btn btn-primary" href="/login">去登录</a>
+    </div>{{else}}<form class="card stack" method="post">
+        <h1 class="auth-title">{{if eq .Link.Kind "invite"}}接受邀请{{else}}重置密码{{end}}</h1>
+        <p class="small muted">{{if eq .Link.Kind "invite"}}管理员邀请你加入。设好密码就能进入。{{else}}设一个新密码。改完后，其他设备上的登录都会退出。{{end}}</p>
+        {{if .Error}}<div class="alert alert-warn small" role="alert">{{.Error}}</div>{{end}}
+        <input type="hidden" name="t" value="{{.Token}}">
+        {{if eq .Link.Kind "invite"}}<label class="field">姓名<input class="input" name="name" value="{{.Name}}" maxlength="80" autocomplete="name" required></label>{{end}}
+        <label class="field">邮箱<input type="email" class="input" value="{{.Link.Email}}" autocomplete="username" readonly></label>
+        <label class="field">密码<input type="password" class="input" name="password" minlength="10" autocomplete="new-password" required autofocus><span class="hint">至少 10 位</span></label>
+        <label class="field">再输一次<input type="password" class="input" name="again" minlength="10" autocomplete="new-password" required></label>
+        <button class="btn btn-primary">{{if eq .Link.Kind "invite"}}加入{{else}}保存新密码并登录{{end}}</button>
+    </form>{{end}}
+</main>
+</body>
+</html>

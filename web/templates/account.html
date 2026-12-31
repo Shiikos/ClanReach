@@ -1,0 +1,53 @@
+{{template "head" .Title}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "account" $}}
+    <main class="main">
+        <div class="page page-narrow">
+            <div class="page-head"><h1>我的账号</h1></div>
+            {{if .Note}}<div class="alert {{if .NoteOK}}alert-success{{else}}alert-warn{{end}}" role="status">{{.Note}}</div>{{end}}
+            <section class="card stack">
+                <h2 class="set-h">{{.Me.Name}}</h2>
+                <p class="small muted">{{.Me.Email}} · {{.Me.RoleLabel}}</p>
+            </section>
+            <form class="card stack" method="post" action="/api/account/password" id="password-form">
+                <h2 class="set-h">{{if .HasPassword}}修改密码{{else}}设置密码{{end}}</h2>
+                <div class="alert alert-warn small" role="alert" id="password-error" hidden></div>
+                <input type="email" value="{{.Me.Email}}" autocomplete="username" hidden readonly>
+                {{if .HasPassword}}<label class="field">现在的密码<input type="password" class="input" name="current" autocomplete="current-password" required></label>
+                {{else}}<p class="small muted">你现在没有密码，用别的方式登录。设了密码以后，密码也能登录。</p><input type="hidden" name="current" value="">{{end}}
+                <div class="grid-2">
+                    <label class="field">新密码<input type="password" class="input" name="new" minlength="10" autocomplete="new-password" required><span class="hint">至少 10 位</span></label>
+                    <label class="field">再输一次<input type="password" class="input" name="again" minlength="10" autocomplete="new-password" required></label>
+                </div>
+                <p class="small muted">改完后，你在其他设备上的登录都会退出。</p>
+                <div class="row" style="gap:8px"><button class="btn btn-primary btn-sm">{{if .HasPassword}}修改密码{{else}}设置密码{{end}}</button>
+                    {{if and .HasPassword (or .Passkeys .Identities)}}<button type="button" class="btn btn-ghost btn-sm" data-account="/api/account/password/remove" data-ask="移除密码后，只能用 Passkey 或第三方账号登录。确定吗？">移除密码</button>{{end}}</div>
+            </form>
+            <section class="card stack" id="passkeys">
+                <h2 class="set-h">Passkey</h2>
+                <p class="small muted">用指纹、面容或电脑的开机密码登录，不用记密码，也不会被假网站骗走。</p>
+                {{range .Passkeys}}<div class="row between" style="gap:8px">
+                    <div style="min-width:0"><span style="overflow-wrap:anywhere">{{.Name}}</span>{{if .Disabled}} <span class="tag tag-bad">疑似被复制，已停用</span>{{else if .OtherSite}} <span class="tag tag-warn">换过域名，用不了</span>{{end}}
+                        <div class="tiny muted">{{.CreatedAt.Format "2006-01-02"}} 添加{{if not .LastUsedAt.IsZero}} · {{.LastUsedAt.Format "2006-01-02"}} 用过{{end}}</div></div>
+                    <div class="row" style="gap:4px"><button type="button" class="btn btn-ghost btn-sm" data-rename="{{.ID}}" data-name="{{.Name}}">改名</button>
+                        <button type="button" class="btn btn-ghost btn-sm danger-text" data-account="/api/account/passkeys/{{.ID}}/remove" data-ask="删除「{{.Name}}」？以后不能用它登录。">删除</button></div>
+                </div>{{end}}
+                {{if .PasskeyOK}}<div class="row" style="gap:8px"><input class="input" id="passkey-name" maxlength="40" placeholder="起个名字，例如 我的手机" aria-label="Passkey 名称" style="max-width:260px"><button type="button" class="btn btn-outline btn-sm" id="passkey-add">添加 Passkey</button></div>
+                {{else}}<p class="small warn-text">现在的网址不是 HTTPS 域名，加不了 Passkey。</p>{{end}}
+            </section>
+            {{if or .Providers .Identities}}<section class="card stack" id="linked">
+                <h2 class="set-h">第三方账号</h2>
+                <p class="small muted">绑定后可以用它登录。</p>
+                {{range .Identities}}<div class="row between" style="gap:8px">
+                    <div style="min-width:0">{{.Provider}}{{if not .Enabled}} <span class="tag tag-muted">管理员已停用</span>{{end}}<div class="tiny muted" style="overflow-wrap:anywhere">{{.Email}}</div></div>
+                    <button type="button" class="btn btn-ghost btn-sm danger-text" data-account="/api/account/identities/{{.ID}}/remove" data-ask="解绑 {{.Provider}}？以后不能用它登录。">解绑</button>
+                </div>{{end}}
+                <div class="row" style="gap:8px">{{range .Providers}}<button type="button" class="btn btn-outline btn-sm" data-link="{{.Key}}">绑定 {{.Name}}</button>{{end}}</div>
+            </section>{{end}}
+        </div>
+    </main>
+</div>
+{{template "foot"}}
+</body>
+</html>

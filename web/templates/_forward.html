@@ -1,0 +1,21 @@
+{{define "forward_box"}}<div class="stack-sm" id="reply-forward" data-forward-box>
+    {{with .Forward}}
+    {{range .List}}<div class="small fwd-log">{{if eq .Status "sent"}}<span class="tag tag-sales">已转销售</span> {{shortTime .At}} 转给 {{.To}}
+        {{- else if eq .Status "unknown"}}<span class="tag tag-warn">结果不明</span> {{shortTime .At}} 转给 {{.To}}，不能确定有没有发出去，没有重发。请先问销售收到没有
+        {{- else if eq .Status "sending"}}<span class="tag tag-muted">正在发</span> {{shortTime .At}} 转给 {{.To}}
+        {{- else}}<span class="tag tag-bad">没发出去</span> {{shortTime .At}} 转给 {{.To}}：{{.Error}}{{end}}</div>
+    {{else}}{{if $.Selected.ForwardedAt}}<div class="small fwd-log"><span class="tag tag-sales">已转销售</span> {{shortTime $.Selected.ForwardedAt}} 转给 {{$.Selected.ForwardedTo}}</div>{{end}}{{end}}
+    {{if .Failed}}<p class="small danger-text">转发记录没读出来，刷新试试。</p>
+    {{else if $.Me.Can "outreach.use"}}<details class="fold" id="fwd-fold">
+        <summary class="small">{{if $.Selected.ForwardedAt}}再转一次给销售{{else}}转给销售{{end}}</summary>
+        <form id="forward-form" class="stack-sm" data-id="{{$.Selected.ID}}" style="margin-top:8px">
+            {{if .To}}<label class="field">转给<select class="select" name="pick">{{range .To}}<option value="{{.}}">{{.}}</option>{{end}}<option value="">填别的邮箱…</option></select></label>
+            {{else}}<p class="small muted">还没设销售邮箱，可以先临时填一个。{{if $.Me.Can "settings.manage"}}<a href="/settings#sales">去设置里填好</a>，以后直接选。{{else}}请管理员在「设置 › 转给销售」里填好，以后直接选。{{end}}</p>{{end}}
+            <label class="field" data-other{{if .To}} hidden{{end}}>销售的邮箱<input type="email" class="input" name="other" maxlength="254" autocomplete="off" placeholder="name@company.com"></label>
+            <label class="field">说明（可以不写）<textarea class="textarea" name="note" rows="2" maxlength="1000" placeholder="比如：对方想要 6 月前到货，先报个价"></textarea></label>
+            <p class="tiny muted">用你自己的邮箱发。信里有客户来信、我们的原信、店铺资料和联系方式。{{if .Trial}}<b>现在是试用模式，只会发到测试邮箱。</b>{{end}}</p>
+            <div><button type="submit" class="btn btn-outline btn-sm">转给销售</button></div>
+        </form>
+    </details>{{end}}
+    {{end}}
+</div>{{end}}

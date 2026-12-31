@@ -1,0 +1,17 @@
+{{template "head" .Title}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "reminders" $}}
+    <main class="main">
+        <div class="page">
+            <div class="page-head"><div><h1>提醒</h1><div class="small muted" style="margin-top:4px">还没做完的都在这里，先到期的在前。在客户详情或回信里可以设新的。</div></div></div>
+            <div class="tabs-line" role="tablist" aria-label="看谁的">{{range .Tabs}}<a role="tab" aria-selected="{{eq .Key $.Who}}" class="{{if eq .Key $.Who}}is-on{{end}}" href="/reminders?who={{.Key}}">{{.Label}}</a>{{end}}</div>
+            {{if eq .Who "off"}}<p class="small muted">点「改」可以逐条换人；要一次全部转走，到<a href="/users">用户管理</a>点「管理」。</p>{{end}}
+            <section class="card" id="all-reminders" data-reminder-box>{{if .Items}}{{template "reminder_items" .Items}}{{else}}<div class="empty small">没有未完成的提醒。</div>{{end}}</section>
+        </div>
+    </main>
+</div>
+{{template "foot"}}
+{{template "reminder_dialog" .ReminderForm}}
+</body>
+</html>

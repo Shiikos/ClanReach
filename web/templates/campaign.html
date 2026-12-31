@@ -1,0 +1,491 @@
+{{template "head" .Campaign.Name}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "rounds" $}}
+    <main class="main">
+        <div class="page page-mid">
+            <a href="/campaigns" class="back-link">← 全部轮次</a>
+            <div class="page-head" style="align-items:flex-end">
+                <div>
+                    <div class="row" style="gap:8px">
+                        <span class="tag {{.StatusCls}}" id="campaign-status">{{.StatusText}}</span>
+                        {{if .AB}}<span class="tag tag-sales">A/B 测试</span>{{end}}
+                        {{if .IsAI}}<span class="tag tag-sales">AI 逐个写</span>{{end}}
+                    </div>
+                    <h1 style="margin-top:6px">{{.Campaign.Name}}</h1>
+                    {{with .Purpose}}<div class="small muted" style="margin-top:4px">由头：{{.}}</div>{{end}}
+                </div>
+                <div class="row" style="gap:8px">
+                    <a class="btn btn-outline btn-md" href="/campaigns/new?from={{.Campaign.ID}}">复制成新一轮</a>
+                    {{if ne .Campaign.Status "sending"}}<a class="btn btn-outline btn-md" href="/campaigns/{{.Campaign.ID}}/edit">编辑</a>{{end}}
+                    <a class="btn btn-outline btn-md" href="/campaigns/{{.Campaign.ID}}?tab=more">更多</a>
+                </div>
+            </div>
+
+            {{if and (gt .Campaign.Stats.Failed 0) (ne .Campaign.Status "sending")}}
+            <div class="alert alert-error" role="alert">
+                <span class="grow"><b>{{.Campaign.Stats.Failed}} 封发送失败</b>，其余都已发出。原因写在「收件人」页签里，常见的是服务器临时拒收。写着「无法确认是否已送达」的，对方可能已经收到，先确认再重试。</span>
+                <button type="button" class="btn btn-sm btn-danger" id="retry-failed-btn">重试这 {{.Campaign.Stats.Failed}} 封</button>
+            </div>
+            {{end}}
+
+            {{if .TrackWarn}}
+            <div class="alert alert-warning">现在的系统网址是 <code>{{.TrackBase}}</code>，对方打开信不会被记录。到「设置 → 公网地址」填上公网 HTTPS 地址。</div>
+            {{end}}
+
+            {{if .IsAIPersonalized}}{{if gt .GenPending 0}}
+            <div class="alert alert-info"><span class="spin" aria-hidden="true"></span><span class="grow">AI 正在逐个写信：已写好 {{.GenReady}} 封，还在写 {{.GenPending}} 封{{if .GenFailed}}，失败 {{.GenFailed}} 封{{end}}。写完才能发送，页面会自动刷新。</span></div>
+            {{end}}{{end}}
+
+            {{if eq .Campaign.Status "sending"}}
+            {{if .LimitHold}}<div class="alert alert-info" role="status">{{.LimitHold}}。没发的人还是待发送，会按各自的时间发，不用再点。</div>
+            {{else if .LimitPlan}}<div class="alert alert-info" role="status">正在发送，还有 {{.Campaign.Stats.Pending}} 封没发。{{.LimitPlan}}</div>{{end}}
+            {{end}}
+
+            {{if eq .Campaign.Status "scheduled"}}
+            <section class="card tint-box" style="gap:12px">
+                <div class="row between">
+                    <div>
+                        <div class="strong" style="font-size:17px">{{if .LimitHold}}{{.LimitHold}}{{else if eq .Campaign.ScheduleMode "sto"}}已排好按每人最佳时间发送{{else}}已排好定时发送{{end}}</div>
+                        <div class="small muted" style="margin-top:4px">
+                            {{if .LimitHold}}已发出 {{.Campaign.Stats.Sent}} 封。没发的人还是待发送，到时间自动接着发，不用再点。想停下就点「取消排期」。
+                            {{else if eq .Campaign.ScheduleMode "sto"}}从 {{fmtTime .Campaign.StoStartAt}} 起，按每个人的习惯时间错开发出 {{.Campaign.Stats.Pending}} 封（没有打开记录的按对方当地工作日上午）。
+                            {{else}}{{fmtTime .Campaign.ScheduledAt}} 自动发出 {{.Campaign.Stats.Pending}} 封，不用再操作。{{end}}
+                        </div>
+                        {{with .LimitPlan}}<div class="small muted" style="margin-top:4px">{{.}}</div>{{end}}
+                    </div>
+                    <div class="row" style="gap:8px">
+                        <button type="button" class="btn btn-outline btn-md" id="cancel-schedule-btn">取消排期</button>
+                        <button type="button" class="btn btn-primary btn-md js-send-now">现在就发</button>
+                    </div>
+                </div>
+            </section>
+            {{else if .CanSend}}
+            <section class="card" style="gap:16px" aria-label="发送这一轮">
+                <div class="row between">
+                    <div>
+                        <h2 style="font-size:17px">还有 {{.Campaign.Stats.Pending}} 封没发出</h2>
+                        <div class="small muted" style="margin-top:4px">发出后，打开和回信都会自动记下来。</div>
+                        {{with .LimitPlan}}<div class="small" style="margin-top:4px">{{.}}</div>{{end}}
+                    </div>
+                    <div class="seg" role="tablist" aria-label="怎么发">
+                        <button type="button" role="tab" aria-selected="true" data-send-mode="now">现在发</button>
+                        <button type="button" role="tab" aria-selected="false" data-send-mode="at">定时</button>
+                        <button type="button" role="tab" aria-selected="false" data-send-mode="sto">按每人最佳时间</button>
+                    </div>
+                </div>
+                <div data-send-panel="now" class="row between">
+                    <span class="small muted">每封之间会自动间隔，避免被当成垃圾邮件。</span>
+                    <button type="button" class="btn btn-primary btn-lg js-send-now">现在发出 {{.Campaign.Stats.Pending}} 封</button>
+                </div>
+                <div data-send-panel="at" class="row" hidden>
+                    <label class="sr-only" for="at-input">发送时间</label>
+                    <input type="datetime-local" id="at-input" class="input" style="max-width:260px" value="{{.DefaultAt}}">
+                    <span class="small muted">{{tzLabel}}</span>
+                    <span class="spacer"></span>
+                    <button type="button" class="btn btn-primary btn-md" id="schedule-btn">到点自动发</button>
+                </div>
+                <div data-send-panel="sto" class="stack-sm" hidden>
+                    <p class="small muted">从你选的时间起，打开过 2 次以上的人按他常打开的钟点发；没有记录的人按店铺所在地工作日上午 9–11 点发；连在哪都不知道的，按{{tzLabel}} {{stoDefaultHour}}发。</p>
+                    <div class="row">
+                        <label class="sr-only" for="sto-input">最早开始时间</label>
+                        <input type="datetime-local" id="sto-input" class="input" style="max-width:260px" value="{{.DefaultAt}}">
+                        <button type="button" class="btn btn-ghost btn-md" id="sto-preview-btn">先看看几点发</button>
+                        <span class="spacer"></span>
+                        <button type="button" class="btn btn-primary btn-md" id="schedule-sto-btn">就这么发</button>
+                    </div>
+                    <div id="sto-preview" class="small" hidden></div>
+                </div>
+            </section>
+            {{end}}
+
+            <nav class="tabs-line" aria-label="这一轮的详情">
+                <a href="?tab=result" class="{{if eq .Tab "result"}}is-on{{end}}">结果</a>
+                <a href="?tab=people" class="{{if eq .Tab "people"}}is-on{{end}}">收件人 {{.Campaign.Stats.Total}}</a>
+                <a href="?tab=follow" class="{{if eq .Tab "follow"}}is-on{{end}}">自动跟进</a>
+                <a href="?tab=more" class="{{if eq .Tab "more"}}is-on{{end}}">更多</a>
+            </nav>
+
+            {{if eq .Tab "result"}}
+            <div class="grid-4">
+                <div class="stat"><div class="l">回复</div><div class="v green">{{.RepliedStores}}<small>家</small></div>{{if .SalesStores}}<div class="tiny muted">其中 {{.SalesStores}} 家已转销售</div>{{end}}</div>
+                <div class="stat"><div class="l">发出</div><div class="v">{{.Campaign.Stats.Sent}}</div></div>
+                <div class="stat"><div class="l">退信 / 失败</div><div class="v">{{add .Campaign.Stats.Failed .Campaign.Stats.Bounced}}</div></div>
+                <div class="stat"><div class="l">已读</div><div class="v">{{.Campaign.Stats.Read}}<small>人</small></div></div>
+            </div>
+
+            {{with .AB}}
+            <section class="card" style="gap:12px">
+                <div class="card-head" style="padding:0"><h2>A/B 测试结果</h2>
+                    <span class="small muted">{{.Head}}</span>
+                </div>
+                <div class="grid-2">
+                    <div class="soft-box{{if eq .Winner "A"}} is-win{{end}}"><b>A 版{{if eq .Winner "A"}}{{if .Won}}（胜出）{{else}}（剩下的人用这版）{{end}}{{end}}</b> · {{.SubjectA}}<br>发出 {{.SentA}} · 回复 {{.ReplyA}} 家 · 回复率 {{.ReplyRateA}}<br><span class="tiny muted">打开率 {{.OpenRateA}}，只作参考</span></div>
+                    <div class="soft-box{{if eq .Winner "B"}} is-win{{end}}"><b>B 版{{if eq .Winner "B"}}{{if .Won}}（胜出）{{else}}（剩下的人用这版）{{end}}{{end}}</b> · {{.SubjectB}}<br>发出 {{.SentB}} · 回复 {{.ReplyB}} 家 · 回复率 {{.ReplyRateB}}<br><span class="tiny muted">打开率 {{.OpenRateB}}，只作参考</span></div>
+                </div>
+                {{if .Winner}}{{with .Note}}<p class="small muted">{{.}}</p>{{end}}{{else}}
+                {{with .Hint}}<p class="small">{{.}}</p>{{end}}
+                <p class="small muted">到时间自动看结果。每版至少发出 {{.MinSent}} 封、两版合计至少 {{.MinReplies}} 封回复、回复率差距大到不像碰巧，三样都够才算某一版胜出；不够就按原版（A 版）发给剩下的人。打开率不算进去：苹果邮箱会提前加载图片，公司邮箱的安全扫描也会打开，不准。</p>
+                {{if .Small}}<p class="small">这次 A 版 {{.GroupA}} 人、B 版 {{.GroupB}} 人，不到 {{.MinSent}} 人，自动看结果时会按原版发。更看好 B 版的话，可以自己选。</p>{{end}}
+                {{if .CanChoose}}<div class="row" style="gap:8px;flex-wrap:wrap" id="ab-actions" data-rest="{{.Rest}}" data-wait="{{.WaitHours}}">
+                    <button type="button" class="btn btn-outline btn-md" data-ab="A">用 A 版发给剩下的 {{.Rest}} 位</button>
+                    <button type="button" class="btn btn-outline btn-md" data-ab="B">用 B 版发给剩下的 {{.Rest}} 位</button>
+                    {{if .CanWait}}<button type="button" class="btn btn-outline btn-md" data-ab="wait">再等 24 小时</button>{{end}}
+                </div>{{end}}{{end}}
+            </section>
+            {{end}}
+
+            <section class="card" style="gap:12px" aria-label="这一轮复盘">
+                <div class="card-head" style="padding:0"><h2>哪类店回得多</h2><span class="small muted">店铺类型来自「补全店铺信息」，没补的算「类型未知」</span></div>
+                <div class="row" style="gap:20px;align-items:flex-start;flex-wrap:wrap">
+                    <div class="stack-sm" style="flex:1;min-width:260px">
+                        <div class="row between"><b class="small">按国家</b>{{with $.ByCountry.Note}}<span class="tiny green">{{.}}</span>{{end}}</div>
+                        <div class="table-wrap"><table class="table table-sm">
+                            <thead><tr><th>国家</th><th class="num">发出</th><th class="num">已读</th><th class="num">回复</th><th class="num">回复率</th></tr></thead>
+                            <tbody>{{range $.ByCountry.Rows}}<tr{{if .Best}} class="is-best"{{end}}><td>{{.Name}}</td><td class="num">{{.Sent}}</td><td class="num">{{.Read}}</td><td class="num">{{.Replied}}</td><td class="num">{{.Rate}}</td></tr>{{else}}<tr><td colspan="5" class="empty small">还没有发出的信。</td></tr>{{end}}</tbody>
+                        </table></div>
+                    </div>
+                    <div class="stack-sm" style="flex:1;min-width:260px">
+                        <div class="row between"><b class="small">按店铺类型</b>{{with $.ByType.Note}}<span class="tiny green">{{.}}</span>{{end}}</div>
+                        <div class="table-wrap"><table class="table table-sm">
+                            <thead><tr><th>店铺类型</th><th class="num">发出</th><th class="num">已读</th><th class="num">回复</th><th class="num">回复率</th></tr></thead>
+                            <tbody>{{range $.ByType.Rows}}<tr{{if .Best}} class="is-best"{{end}}><td>{{.Name}}</td><td class="num">{{.Sent}}</td><td class="num">{{.Read}}</td><td class="num">{{.Replied}}</td><td class="num">{{.Rate}}</td></tr>{{else}}<tr><td colspan="5" class="empty small">还没有发出的信。</td></tr>{{end}}</tbody>
+                        </table></div>
+                    </div>
+                </div>
+                <p class="tiny muted">下次导入名单时，会按这些回复率把更可能回复的店排在前面先发。</p>
+            </section>
+
+            <section class="card" style="gap:10px">
+                <div class="card-head" style="padding:0"><h2>AI 复盘</h2><button type="button" class="btn btn-link btn-sm" id="insights-btn">{{if gt .Campaign.Stats.Sent 0}}让 AI 看看这一轮{{else}}发出后可以复盘{{end}}</button></div>
+                <div id="insights-content" class="ai-markdown small muted">AI 会看回复、打开时间和收件人类型，说说下一轮可以怎么改。</div>
+            </section>
+
+            <details class="card fold" id="detail-fold">
+                <summary>详细数据（已读率、打开时间、打开次数）</summary>
+                <div class="stack" style="padding-top:16px">
+                    <div class="grid-4 small">
+                        <div>已读率<br><span class="strong" style="font-size:20px">{{.ReadRate}}</span></div>
+                        <div>独立已读<br><span class="strong" style="font-size:20px">{{.Campaign.Stats.Read}} 人</span></div>
+                        <div>平均多久打开<br><span class="strong" style="font-size:20px" id="an-avg-time">—</span></div>
+                        <div>平均打开次数<br><span class="strong" style="font-size:20px" id="an-avg-open">—</span></div>
+                    </div>
+                    <div class="vbars" id="an-bars" aria-label="打开时间分布"></div>
+                    <div class="row between tiny muted" id="an-bars-axis"><span></span><span></span></div>
+                    <div class="small muted" id="an-dist">打开分布载入中…</div>
+                    <p class="tiny muted">苹果邮箱会自动预加载图片，已读率会偏高，只作参考。回复才是准的。</p>
+                </div>
+            </details>
+
+            <details class="card fold">
+                <summary>发出的信（内容预览）</summary>
+                <div class="stack-sm" style="padding-top:14px">
+                    {{with .PreviewNote}}<p class="small muted">{{.}}</p>{{end}}
+                    <div class="small"><span class="muted">主题：</span>{{.PreviewSubject}}</div>
+                    <iframe class="mail-frame" title="信件内容" sandbox="allow-same-origin" srcdoc="{{.PreviewBody}}"></iframe>
+                    {{if .Attachments}}<div class="small muted">附件</div>{{template "attach-list" .Attachments}}{{end}}
+                </div>
+            </details>
+            {{end}}
+
+            {{if eq .Tab "people"}}
+            <div class="chips" role="group" aria-label="按结果筛选">
+                <button type="button" class="chip chip-sm is-on" data-filter="">全部 {{len .People}}</button>
+                <button type="button" class="chip chip-sm" data-filter="replied">回复了 {{index .PeopleCounts "replied"}}</button>
+                <button type="button" class="chip chip-sm" data-filter="opened">打开过 {{index .PeopleCounts "opened"}}</button>
+                <button type="button" class="chip chip-sm" data-filter="none">没打开 {{index .PeopleCounts "none"}}</button>
+                <button type="button" class="chip chip-sm" data-filter="bad">失败 / 无效 {{index .PeopleCounts "bad"}}</button>
+                {{with index .PeopleCounts "wait"}}<button type="button" class="chip chip-sm" data-filter="wait">还没发 {{.}}</button>{{end}}
+            </div>
+            <div class="card card-flush">
+                <div class="table-wrap">
+                    <table class="table" style="min-width:680px">
+                        <thead><tr>
+                            <th>收件人</th><th>结果</th>{{if .AB}}<th>版本</th>{{end}}<th>首次打开</th><th class="num">打开次数</th>
+                            {{if eq .Campaign.ScheduleMode "sto"}}<th>计划发送</th>{{end}}<th><span class="sr-only">信</span></th>
+                        </tr></thead>
+                        <tbody>
+                        {{range .People}}
+                        <tr data-group="{{.Group}}">
+                            <td>{{if .Linked}}<div class="strong" style="font-weight:500"><a href="/customers/{{.AccountID}}" title="打开这家店的客户详情">{{.StoreName}}</a></div>{{if .ContactName}}<div class="tiny">{{.ContactName}}</div>{{end}}{{if .OldName}}<div class="tiny muted">发信时写的是 {{.OldName}}</div>{{end}}{{else}}<div class="strong" style="font-weight:500">{{if .Name}}{{.Name}}{{else}}—{{end}}</div><div class="tiny"><span class="tag tag-warn">客户库里没有</span> <button type="button" class="btn btn-link btn-sm js-add-cust" data-id="{{.ID}}">加入客户库</button></div>{{end}}<div class="tiny muted">{{if and .ToAddr (ne .ToAddr .Email)}}发给 {{.ToAddr}}（原来是 {{.Email}}）{{else}}{{.Email}}{{end}}</div>{{with .CCList}}<div class="tiny muted">抄送 {{range $i, $e := .}}{{if $i}}、{{end}}{{$e}}{{end}}</div>{{end}}</td>
+                            <td><span class="tag {{.ResultCls}}">{{.Result}}</span>{{if and (eq .Group "bad") .LastError}}<div class="tiny danger-text" style="margin-top:4px;max-width:280px">{{.LastError}}</div>{{end}}
+                                {{if $.IsAIPersonalized}}{{if ne .GenStatus "ready"}}<div class="tiny muted">{{genStatusLabel .GenStatus}}</div>{{end}}{{end}}</td>
+                            {{if $.AB}}<td>{{if .Variant}}{{.Variant}}{{else}}—{{end}}</td>{{end}}
+                            <td class="muted nowrap">{{shortTime .FirstReadAt}}</td>
+                            <td class="num muted">{{if gt .ReadCount 0}}{{.ReadCount}}{{else}}—{{end}}</td>
+                            {{if eq $.Campaign.ScheduleMode "sto"}}<td class="muted nowrap">{{shortTime .ScheduledAt}}</td>{{end}}
+                            <td class="num"><button type="button" class="btn btn-link btn-sm js-view" data-email="{{.Email}}" data-id="{{.ID}}">看这封信</button></td>
+                        </tr>
+                        {{else}}
+                        <tr><td colspan="6" class="empty">这一轮还没有收件人。</td></tr>
+                        {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {{end}}
+
+            {{if eq .Tab "follow"}}
+            <section class="card" style="gap:18px">
+                <p class="small">对方没回复时，系统按你设的天数自动再发一封，最多 2 封。对方一回复就自动停止；外出自动回复不算回复，会把跟进往后推。已经退订、地址无效的人不会收到。</p>
+                {{with .FollowupHeld}}<div class="alert alert-info" role="status">今天到每天的发信上限了，还有 {{.}} 封到期的跟进没发，明天自动接着发，不会漏掉。</div>{{end}}
+                {{if .FollowupSaved}}<div class="alert alert-success">跟进设置已保存。</div>{{end}}
+                {{if .FollowupError}}<div class="alert alert-error">{{.FollowupError}}</div>{{end}}
+                <form method="POST" action="/campaigns/{{.Campaign.ID}}/followups" class="stack" id="followup-form">
+                    <label class="check"><input type="checkbox" name="auto_followup" {{if .Campaign.AutoFollowup}}checked{{end}}> <b>打开自动跟进</b></label>
+                    {{range .FollowupSteps}}
+                    <fieldset class="soft-box stack-sm" data-step="{{.Step}}">
+                        <legend class="sr-only">第 {{.Step}} 封跟进</legend>
+                        <div class="row" style="gap:10px">
+                            <label class="check"><input type="checkbox" name="step{{.Step}}_enabled" {{if .Enabled}}checked{{end}}> <b>第 {{.Step}} 封跟进</b></label>
+                            <span>首封发出后第</span>
+                            <input aria-label="第几天" type="number" min="1" max="60" class="input input-sm" style="width:72px;text-align:center" name="step{{.Step}}_delay_days" value="{{.DelayDays}}">
+                            <span>天，发给</span>
+                            <select aria-label="发给谁" class="select input-sm" style="width:auto" name="step{{.Step}}_condition">
+                                <option value="unreplied" {{if eq .Condition "unreplied"}}selected{{end}}>没回复的人</option>
+                                <option value="unread" {{if eq .Condition "unread"}}selected{{end}}>没打开的人</option>
+                            </select>
+                            {{if gt .SentCount 0}}<span class="small muted">· 已发 {{.SentCount}} 封</span>{{end}}
+                            {{if gt .Unknown 0}}<span class="small muted">· {{.Unknown}} 封无法确认是否已送达，不会自动重发，收件人见「系统日志」</span>{{end}}
+                        </div>
+                        <input aria-label="主题" class="input" name="step{{.Step}}_subject" value="{{.Subject}}" placeholder="例如：Re: {{$.Campaign.Subject}}">
+                        <textarea aria-label="正文" class="textarea" rows="4" name="step{{.Step}}_body" placeholder="直接写文字，空一行表示分段。开头写 Hi {名字}, 会自动换成对方的名字。">{{followupBodyForEdit .HTMLBody}}</textarea>
+                        {{if eq .Step 2}}<p class="tiny muted">第 2 封只发给收到了第 1 封的人，天数要比第 1 封多。</p>{{end}}
+                    </fieldset>
+                    {{end}}
+                    <div class="row">
+                        <button type="submit" class="btn btn-primary btn-md">保存跟进设置</button>
+                        <button type="button" class="btn btn-soft btn-md" id="ai-followup-btn">AI 帮我写跟进信</button>
+                    </div>
+                </form>
+            </section>
+            {{end}}
+
+            {{if eq .Tab "more"}}
+            <section class="card" style="gap:18px">
+                <div class="stack-sm">
+                    <h2>用 Foxmail 手动发信</h2>
+                    <p class="small">不走系统群发时，把这个人的追踪代码贴到 Foxmail 正文最末尾（写信窗口切到 HTML 源码），对方打开照样会记下来。每个人的代码不同，不能混用。</p>
+                    {{if .People}}
+                    <div class="row">
+                        <label class="sr-only" for="track-who">选收件人</label>
+                        <select id="track-who" class="select" style="max-width:360px">
+                            {{range .People}}<option value="{{.TrackingToken}}" data-snippet="{{trackingSnippet $.TrackBase .TrackingToken}}">{{if .Name}}{{.Name}} · {{end}}{{.Email}}</option>{{end}}
+                        </select>
+                        <button type="button" class="btn btn-outline btn-md" id="copy-track-btn">复制追踪代码</button>
+                        <button type="button" class="btn btn-ghost btn-md" id="test-open-btn">模拟一次打开（测试）</button>
+                    </div>
+                    {{else}}<p class="small muted">这一轮还没有收件人。</p>{{end}}
+                </div>
+                <div class="stack-sm" style="border-top:1px solid var(--border);padding-top:16px">
+                    <h2 class="danger-text">删除这一轮</h2>
+                    <p class="small">发送中不能删。删掉后统计里也不再算这一轮，不能恢复。</p>
+                    <div><button type="button" class="btn btn-danger btn-md" id="delete-btn" data-admin {{if eq .Campaign.Status "sending"}}disabled{{end}}>删除</button></div>
+                </div>
+            </section>
+            {{end}}
+        </div>
+    </main>
+</div>
+
+<dialog class="modal" id="mail-modal" style="width:min(720px,calc(100vw - 32px))">
+    <div class="modal-body">
+        <div class="modal-head"><h2 id="mail-modal-title">这封信</h2><button type="button" class="icon-btn" data-close aria-label="关闭">✕</button></div>
+        <div class="small"><span class="muted">主题：</span><span id="mail-modal-subject"></span></div>
+        <p class="tiny muted" id="mail-modal-note"></p>
+        <iframe class="mail-frame" id="mail-modal-frame" title="信件内容" sandbox="allow-same-origin"></iframe>
+    </div>
+</dialog>
+
+<style>
+.soft-box.is-win { border: 2px solid var(--primary); background: rgba(168, 216, 185, .16); }
+.mail-frame { width: 100%; min-height: 320px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+details.fold > summary { cursor: pointer; font-size: 15px; font-weight: 500; color: var(--heading); }
+</style>
+{{template "foot"}}
+<script src="{{asset "/static/vendor/marked/marked.min.js"}}"></script>
+<script src="{{asset "/static/vendor/dompurify/purify.min.js"}}"></script>
+<script src="{{asset "/static/ai-markdown.js"}}"></script>
+<script>
+(function () {
+    const id = {{.Campaign.ID}};
+    const $ = (s) => document.querySelector(s);
+
+    async function sendNow(btn) {
+        const plan = {{.LimitPlan}};
+        if (!confirm('现在发出所有没发的信？' + (plan ? '\n\n' + plan : ''))) return;
+        busy(btn, true, '发送中');
+        try { const d = await api.post('/campaigns/' + id + '/send'); toast(d.message || '已开始发送'); setTimeout(() => location.reload(), 800); }
+        catch (e) { busy(btn, false); toast(e.message, true); }
+    }
+    document.querySelectorAll('.js-add-cust').forEach((b) => b.addEventListener('click', async () => {
+        busy(b, true, '加入中');
+        try {
+            const d = await api.post('/api/recipients/' + b.dataset.id + '/add-customer');
+            toast(d.message || '已加入客户库');
+            setTimeout(() => location.reload(), 600);
+        } catch (e) { busy(b, false); toast(e.message, true); }
+    }));
+    document.querySelectorAll('.js-send-now').forEach((b) => b.addEventListener('click', () => sendNow(b)));
+
+    document.querySelectorAll('[data-send-mode]').forEach((b) => b.addEventListener('click', () => {
+        document.querySelectorAll('[data-send-mode]').forEach((x) => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+        document.querySelectorAll('[data-send-panel]').forEach((p) => { p.hidden = p.dataset.sendPanel !== b.dataset.sendMode; });
+    }));
+
+    async function schedule(btn, body) {
+        busy(btn, true, '设置中');
+        try { const d = await api.post('/campaigns/' + id + '/schedule', body); toast(d.message || '已排好'); setTimeout(() => location.reload(), 800); }
+        catch (e) { busy(btn, false); toast(e.message, true); }
+    }
+    const sb = $('#schedule-btn');
+    if (sb) sb.addEventListener('click', () => {
+        const at = $('#at-input').value;
+        if (!at || new Date(at) <= new Date()) { toast('请选一个以后的时间', true); return; }
+        schedule(sb, { scheduled_at: at, schedule_mode: 'uniform' });
+    });
+    const stoBtn = $('#schedule-sto-btn');
+    if (stoBtn) stoBtn.addEventListener('click', () => {
+        const at = $('#sto-input').value;
+        if (!at || new Date(at) <= new Date()) { toast('请选一个以后的时间', true); return; }
+        schedule(stoBtn, { schedule_mode: 'sto', sto_start_at: at });
+    });
+    const stoPrev = $('#sto-preview-btn');
+    if (stoPrev) stoPrev.addEventListener('click', async () => {
+        const at = $('#sto-input').value;
+        if (!at) { toast('先选最早开始时间', true); return; }
+        busy(stoPrev, true, '计算中');
+        try {
+            const d = await api.get('/api/campaigns/' + id + '/sto-preview?sto_start_at=' + encodeURIComponent(at));
+            const rows = (d.recipients || []).slice(0, 30).map((r) => '<li>' + esc(r.email) + '：' + esc(r.scheduled_at) + (r.basis === 'habit' ? '（按他的打开习惯）' : r.basis === 'local' ? '（对方当地 ' + esc(r.local_time || '') + '）' : '（没有记录也不知道在哪，用{{tzLabel}} {{stoDefaultHour}}）') + '</li>').join('');
+            const box = $('#sto-preview'); box.innerHTML = '<ul style="margin:0;padding-left:18px;line-height:1.8">' + rows + '</ul>' + ((d.recipients || []).length > 30 ? '<p class="muted">只列出前 30 位。</p>' : ''); box.hidden = false;
+        } catch (e) { toast(e.message, true); }
+        busy(stoPrev, false);
+    });
+    const cancel = $('#cancel-schedule-btn');
+    if (cancel) cancel.addEventListener('click', async () => {
+        if (!confirm('取消排期？这一轮会回到草稿，不会发出。')) return;
+        busy(cancel, true);
+        try { await api.post('/campaigns/' + id + '/cancel-schedule'); location.reload(); }
+        catch (e) { busy(cancel, false); toast(e.message, true); }
+    });
+
+    document.querySelectorAll('[data-ab]').forEach((b) => b.addEventListener('click', async () => {
+        const box = $('#ab-actions'), v = b.dataset.ab;
+        if (!confirm(v === 'wait' ? '再等 24 小时看结果？这段时间剩下的 ' + box.dataset.rest + ' 位先不发。'
+            : '剩下的 ' + box.dataset.rest + ' 位都用 ' + v + ' 版？选了就不能改。{{if eq .Campaign.Status "ab_testing"}}确定后马上开始发。{{end}}')) return;
+        const all = box.querySelectorAll('button');
+        all.forEach((x) => { x.disabled = true; });
+        try {
+            const d = await api.post('/campaigns/' + id + '/ab', { choice: v, wait_hours: Number(box.dataset.wait) });
+            toast(d.message); setTimeout(() => location.reload(), 1200);
+        } catch (e) { all.forEach((x) => { x.disabled = false; }); toast(e.message, true); }
+    }));
+
+    const retry = $('#retry-failed-btn');
+    if (retry) retry.addEventListener('click', async () => {
+        if (!confirm('把失败的这几封重新发一次？写着「无法确认是否已送达」的，请先确认对方没有收到，否则对方会收到两封。')) return;
+        busy(retry, true, '重试中');
+        try {
+            await api.post('/campaigns/' + id + '/retry-failed');
+            const d = await api.post('/campaigns/' + id + '/send');
+            toast(d.message || '已重新发送'); setTimeout(() => location.reload(), 800);
+        } catch (e) { busy(retry, false); toast(e.message, true); }
+    });
+
+    const ins = $('#insights-btn');
+    if (ins) ins.addEventListener('click', async () => {
+        busy(ins, true, 'AI 分析中');
+        try { const d = await api.post('/api/analytics/campaigns/' + id + '/insights'); const box = $('#insights-content'); box.classList.remove('muted', 'small'); renderAIMarkdown(d.result, 'insights-content'); busy(ins, false); ins.textContent = '重新分析'; return; }
+        catch (e) { toast(e.message, true); }
+        busy(ins, false);
+    });
+
+    const fold = $('#detail-fold');
+    if (fold) fold.addEventListener('toggle', async function once() {
+        if (!fold.open || fold.dataset.loaded) return;
+        fold.dataset.loaded = '1';
+        try {
+            const d = await api.get('/api/analytics/campaigns/' + id);
+            const m = d.avg_read_minutes;
+            $('#an-avg-time').textContent = m == null ? '—' : (m < 60 ? Math.round(m) + ' 分钟' : (m / 60).toFixed(1) + ' 小时');
+            $('#an-avg-open').textContent = (d.avg_open_count || 0).toFixed(1);
+            const dist = d.open_distribution || {};
+            $('#an-dist').textContent = '打开分布：1 次 ' + (dist.once || 0) + ' 人 · 2–3 次 ' + (dist.two_three || 0) + ' 人 · 3 次以上 ' + (dist.more || 0) + ' 人。';
+            const pts = d.timeline || [];
+            const max = Math.max(1, ...pts.map((p) => p.count));
+            $('#an-bars').innerHTML = pts.map((p) => '<div title="' + esc(p.bucket) + '：' + p.count + ' 次" style="height:' + Math.max(2, Math.round(p.count / max * 100)) + '%"></div>').join('') || '<span class="small muted">还没有打开记录。</span>';
+            const ax = $('#an-bars-axis').children;
+            if (pts.length) { ax[0].textContent = pts[0].bucket; ax[1].textContent = pts[pts.length - 1].bucket; }
+        } catch (e) { $('#an-dist').textContent = '载入失败：' + e.message; }
+    });
+
+    document.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => {
+        document.querySelectorAll('[data-filter]').forEach((x) => x.classList.toggle('is-on', x === b));
+        const g = b.dataset.filter;
+        document.querySelectorAll('tr[data-group]').forEach((tr) => { tr.hidden = g !== '' && tr.dataset.group !== g; });
+    }));
+
+    const modal = $('#mail-modal');
+    modal.querySelector('[data-close]').addEventListener('click', () => modal.close());
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
+    document.querySelectorAll('.js-view').forEach((b) => b.addEventListener('click', async () => {
+        try {
+            const d = await api.get('/api/recipients/' + b.dataset.id + '/mail');
+            $('#mail-modal-title').textContent = '发给 ' + b.dataset.email + ' 的信';
+            $('#mail-modal-subject').textContent = d.subject || '';
+            $('#mail-modal-note').textContent = d.exact ? '这是实际发出去的信。' : '按这位收件人的资料换好了名字和店名，是对方收到的样子（这封是新功能上线前发的，或者还没发）。';
+            $('#mail-modal-frame').srcdoc = d.html || '';
+            modal.showModal();
+        } catch (e) { toast(e.message, true); }
+    }));
+
+    const who = $('#track-who');
+    const copyBtn = $('#copy-track-btn');
+    if (copyBtn) copyBtn.addEventListener('click', async () => {
+        const snip = who.selectedOptions[0].dataset.snippet;
+        try {
+            if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(snip);
+            else { const t = document.createElement('textarea'); t.value = snip; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+            toast('已复制，贴到 Foxmail 正文最末尾');
+        } catch (e) { toast('复制失败：' + e.message, true); }
+    });
+    const testBtn = $('#test-open-btn');
+    if (testBtn) testBtn.addEventListener('click', async () => {
+        busy(testBtn, true);
+        try { const r = await fetch('/track/' + who.value + '.png'); if (!r.ok) throw new Error('HTTP ' + r.status); toast('已模拟打开一次，收件人页签里会看到'); }
+        catch (e) { toast('没成功：' + e.message, true); }
+        busy(testBtn, false);
+    });
+
+    const del = $('#delete-btn');
+    if (del) del.addEventListener('click', async () => {
+        if (!confirm('删除这一轮？收件人和打开记录都会清掉，不能恢复。')) return;
+        busy(del, true, '删除中');
+        try { await api.del('/campaigns/' + id); location.href = '/'; }
+        catch (e) { busy(del, false); toast(e.message, true); }
+    });
+
+    const aiF = $('#ai-followup-btn');
+    if (aiF) aiF.addEventListener('click', async () => {
+        busy(aiF, true, 'AI 在写');
+        try {
+            const d = await api.post('/api/ai/rewrite', { action: 'followup', subject: {{.Campaign.Subject}}, html: {{.PreviewBody}} });
+            const tmp = document.createElement('div'); tmp.innerHTML = sanitizeHTML(d.html);
+            const text = Array.from(tmp.querySelectorAll('p')).map((p) => p.innerText.trim()).filter(Boolean).join('\n\n') || tmp.innerText;
+            const step = Array.from(document.querySelectorAll('fieldset[data-step]')).find((f) => !f.querySelector('textarea').value.trim()) || document.querySelector('fieldset[data-step]');
+            step.querySelector('input[name$="_subject"]').value = d.subject;
+            step.querySelector('textarea').value = text;
+            step.querySelector('input[name$="_enabled"]').checked = true;
+            toast('写好了，看一下再保存');
+        } catch (e) { toast(e.message, true); }
+        busy(aiF, false);
+    });
+
+    {{if or (eq .Campaign.Status "sending") (and .IsAIPersonalized (gt .GenPending 0))}}
+    setTimeout(() => location.reload(), 10000);
+    {{end}}
+})();
+</script>
+</body>
+</html>

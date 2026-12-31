@@ -1,0 +1,43 @@
+{{define "reminder_items"}}<ul class="rem-list">{{range .}}
+    <li class="rem-it">
+        <div class="rem-main">
+            <div class="row" style="gap:6px">{{if .Tag}}<span class="tag {{.TagCls}}">{{.Tag}}</span>{{end}}<span class="small muted">{{.When}}</span>{{if not .Mine}}<span class="tag tag-none">{{if .UserName}}{{.UserName}}{{if .UserOff}}（已停用）{{end}}{{else}}没有人{{end}}</span>{{else if .ByOther}}<span class="tiny muted">{{.ByOther}}指派</span>{{end}}</div>
+            <div class="rem-note">{{.Note}}</div>
+            <a class="small rem-store" href="/customers/{{.AccountID}}">{{.Store}}</a>
+        </div>
+        {{if .CanEdit}}<div class="row rem-acts">
+            <button type="button" class="btn btn-soft btn-sm" data-rem-done="{{.ID}}">完成</button>
+            <select class="select input-sm" data-rem-snooze="{{.ID}}" aria-label="推迟"><option value="">推迟…</option><option value="tomorrow">明天</option><option value="week">一周后</option><option value="month">一个月后</option></select>
+            <button type="button" class="btn btn-ghost btn-sm" data-rem-edit="{{.ID}}" data-date="{{.Date}}" data-time="{{.Time}}" data-note="{{.Note}}" data-user="{{.UserID}}" data-who="{{.UserName}}" data-store="{{.Store}}">改</button>
+        </div>{{end}}
+    </li>{{end}}
+</ul>{{end}}
+
+{{define "home_reminders"}}{{with .Reminders}}
+            <section class="card card-tight" id="home-reminders" data-reminder-box style="gap:8px">
+                <div class="row between"><h2 style="font-size:15px;font-weight:500">今天要做{{if .Count}} {{.Count}}{{end}}</h2><a href="/reminders" class="small" style="font-weight:500">全部提醒</a></div>
+                {{if .Failed}}<p class="small danger-text">提醒没读出来，刷新试试。</p>
+                {{else if .Items}}{{template "reminder_items" .Items}}{{if gt .More 0}}<a class="small" href="/reminders">还有 {{.More}} 条 →</a>{{end}}
+                {{else}}<p class="small muted">今天没有到期的提醒。在客户详情或回信里可以设。</p>{{end}}
+                {{if .Orphans}}<p class="small"><a href="/reminders?who=off">已停用的人还有 {{.Orphans}} 条提醒没做完，去看看 →</a></p>{{end}}
+            </section>{{end}}{{end}}
+
+{{define "reminder_dialog"}}
+<dialog class="modal" id="reminder-modal" aria-labelledby="rem-title">
+    <form class="modal-body" id="reminder-form" data-today="{{.Today}}" data-me="{{.Me}}">
+        <div class="modal-head"><h2 id="rem-title">设提醒</h2><button type="button" class="icon-btn" data-rem-close aria-label="关闭">✕</button></div>
+        <p class="small muted" id="rem-store" style="overflow-wrap:anywhere"></p>
+        <p class="alert alert-warn small" id="rem-hint" hidden></p>
+        <div class="alert alert-danger small" role="alert" data-error hidden></div>
+        <div class="row" style="gap:8px" aria-label="快捷日期"><button type="button" class="btn btn-outline btn-sm" data-rem-day="{{.Tomorrow}}">明天</button><button type="button" class="btn btn-outline btn-sm" data-rem-day="{{.Week}}">一周后</button><button type="button" class="btn btn-outline btn-sm" data-rem-day="{{.Month}}">一个月后</button></div>
+        <div class="grid-2">
+            <label class="field">日期<input type="date" class="input" name="date" required></label>
+            <label class="field">时间（可以不填）<input type="time" class="input" name="time"></label>
+        </div>
+        <label class="field">要做什么<input class="input" name="note" maxlength="200" required placeholder="比如：问问样品收到没有"></label>
+        {{if gt (len .Users) 1}}<label class="field">谁来做<select class="select" name="user_id">{{range .Users}}<option value="{{.ID}}">{{.Name}}{{if eq .ID $.Me}}（我）{{end}}</option>{{end}}</select></label>{{end}}
+        <p class="tiny muted">日期按{{tzLabel}}算。提醒只显示在系统里，不发邮件。</p>
+        <div class="modal-foot"><button type="button" class="btn btn-ghost btn-sm danger-text" data-rem-delete hidden>删除</button><span class="spacer"></span><button type="button" class="btn btn-ghost" data-rem-close>取消</button><button type="submit" class="btn btn-primary">保存</button></div>
+    </form>
+</dialog>
+<script src="{{asset "/static/reminders.js"}}"></script>{{end}}

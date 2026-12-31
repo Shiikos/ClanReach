@@ -1,0 +1,44 @@
+{{define "backup-status"}}<div class="stack" data-running="{{if .Running}}1{{else}}0{{end}}">
+    {{if .Running}}<div class="alert alert-info small" role="status">正在备份，发信和收信不受影响。可以离开这个页面。</div>{{end}}
+    {{if .State.At.IsZero}}{{if not .Running}}<p class="small muted">还没有备份过。</p>{{end}}
+    {{else if .State.OK}}<div class="small"><span class="tag tag-ok">成功</span> 最近一次 {{shortTime .State.At}}，大小 {{.Size}}{{with .State.Note}}<div class="warn-text">{{.}}。</div>{{end}}</div>
+    {{else}}<div class="alert alert-error small">最近一次没成功（{{shortTime .State.At}}）：{{.State.Error}}。{{if .State.SuccessAt.IsZero}}还没有成功过。{{else}}上次成功是 {{shortTime .State.SuccessAt}}。{{end}}{{if .Auto}}一小时后会自动再试。{{end}}</div>{{end}}
+    {{range .Files}}<div class="backup-row"><div><strong style="font-weight:500">{{shortTime .At}}</strong> <span class="muted">{{.Size}}</span><div class="tiny muted">{{.Name}}</div></div><button type="button" class="btn btn-outline btn-sm" data-download="{{.Name}}" aria-label="下载 {{.Name}}">下载</button></div>{{end}}
+</div>{{end}}
+{{template "head" .Title}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "settings" $}}
+    <main class="main">
+        <div class="page page-narrow">
+            <div class="page-head"><div><h1>自动备份</h1><div class="small muted" style="margin-top:4px">每天备份数据库、上传的图片和附件，不用停程序。<a href="/settings">返回设置</a></div></div>
+                <button type="button" class="btn btn-primary" id="backup-now">现在备份</button></div>
+
+            <div class="alert alert-warn small"><div><b>主密钥不在备份里，要单独保管。</b>恢复时没有它，存过的邮箱密码和 API 密钥都解不开，只能重新填。{{if .KeyInEnv}}你的主密钥在环境变量 MASTER_KEY 里。{{else}}文件在服务器的 <code style="overflow-wrap:anywhere">{{.KeyFile}}</code>，请复制一份放到别的地方，不要和备份放在一起。{{end}}</div></div>
+
+            <form class="card stack" id="backup-form">
+                <h2 class="set-h">设置</h2>
+                <label class="check"><input type="checkbox" name="on"{{if .Set.On}} checked{{end}}> 每天自动备份</label>
+                <div class="grid-2">
+                    <label class="field">几点备份<input type="time" class="input" name="time" value="{{.Set.Time}}" required><span class="hint">按系统时区。电脑那时没开，下次启动后补做</span></label>
+                    <label class="field">保留最近几份<input type="number" class="input" name="keep" value="{{.Set.Keep}}" min="1" max="{{.MaxKeep}}" required><span class="hint">新的备份成功后才删旧的</span></label>
+                </div>
+                <div><button class="btn btn-primary btn-sm">保存</button></div>
+            </form>
+
+            <section class="card stack">
+                <h2 class="set-h">备份</h2>
+                <div id="backup-status">{{template "backup-status" .}}</div>
+                <p class="tiny muted" style="overflow-wrap:anywhere">存在服务器的 {{.Dir}}。同一块硬盘坏了会一起丢，请定期下载一份放到别处。备份里有客户资料，要保管好。恢复步骤见 README 的「备份」。</p>
+            </section>
+        </div>
+    </main>
+</div>
+<style>
+.set-h { font-size: 17px; }
+.backup-row { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-soft); padding-top: 12px; overflow-wrap: anywhere; }
+</style>
+{{template "foot"}}
+<script src="{{asset "/static/backup.js"}}"></script>
+</body>
+</html>

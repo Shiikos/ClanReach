@@ -1,0 +1,101 @@
+{{define "mailboxfields"}}
+<div class="chips" role="group" aria-label="邮箱服务商">
+    <button type="button" class="chip chip-sm" data-preset data-host="smtp.gmail.com" data-port="587" data-sec="starttls" data-auth="auto" data-imap="imap.gmail.com" data-tip="Google 要填「应用专用密码」，先在 Google 账号里开两步验证才能生成。">Google</button>
+    <button type="button" class="chip chip-sm" data-preset data-host="smtp.office365.com" data-port="587" data-sec="starttls" data-auth="login" data-imap="outlook.office365.com" data-tip="Microsoft 365 要管理员先在 Exchange 管理中心给这个邮箱开启 SMTP AUTH。">Microsoft 365</button>
+    <button type="button" class="chip chip-sm" data-preset data-host="smtp.exmail.qq.com" data-port="465" data-sec="ssl" data-auth="auto" data-imap="imap.exmail.qq.com" data-tip="腾讯企业邮填客户端专用密码，在企业邮设置里生成。">腾讯企业邮</button>
+    <button type="button" class="chip chip-sm" data-preset data-host="smtp.qq.com" data-port="465" data-sec="ssl" data-auth="auto" data-imap="imap.qq.com" data-tip="QQ 邮箱填授权码，在 QQ 邮箱设置里开启 SMTP 和 IMAP 后获得。">QQ 邮箱</button>
+    <button type="button" class="chip chip-sm" data-preset data-host="smtp.163.com" data-port="465" data-sec="ssl" data-auth="auto" data-imap="imap.163.com" data-tip="网易 163 填授权码。">网易 163</button>
+    <button type="button" class="chip chip-sm" data-preset data-tip="服务器和端口请看邮箱服务商的帮助页面，填在下面的「服务器和端口」里。">其他</button>
+</div>
+<p class="small muted" data-tip-box hidden></p>
+<div class="grid-2">
+    <label class="field">邮箱<input type="email" class="input" name="from" value="{{.Box.From}}" autocomplete="off" required></label>
+    <label class="field">密码 / 授权码<input type="password" class="input" name="smtp_pass" autocomplete="new-password" placeholder="{{if .HasPass}}已设置，不改就留空{{end}}">{{if .Own}}<span class="hint">只有你能改，管理员也看不到</span>{{end}}</label>
+</div>
+<details class="fold">
+    <summary class="small">服务器和端口（选了服务商会自动填好）</summary>
+    <div class="grid-2" style="margin-top:12px">
+        <label class="field">发信服务器（SMTP）<input class="input" name="smtp_host" value="{{.Box.SMTPHost}}" placeholder="smtp.example.com"></label>
+        <label class="field">端口<input type="number" class="input" name="smtp_port" value="{{.Box.SMTPPort}}" min="1" max="65535"></label>
+        <label class="field">加密方式<select class="select" name="smtp_security">
+            <option value="starttls"{{if eq .Box.Security "starttls"}} selected{{end}}>STARTTLS（端口 587）</option>
+            <option value="ssl"{{if eq .Box.Security "ssl"}} selected{{end}}>SSL/TLS（端口 465）</option>
+            <option value="none"{{if eq .Box.Security "none"}} selected{{end}}>不加密（端口 25）</option>
+        </select></label>
+        <label class="field">认证方式<select class="select" name="smtp_auth">
+            <option value="auto"{{if eq .Box.Auth "auto"}} selected{{end}}>自动</option>
+            <option value="login"{{if eq .Box.Auth "login"}} selected{{end}}>LOGIN（Microsoft 365）</option>
+            <option value="plain"{{if eq .Box.Auth "plain"}} selected{{end}}>PLAIN</option>
+        </select></label>
+        <label class="field">登录用户名<input class="input" name="smtp_user" value="{{.Box.SMTPUser}}" placeholder="不填就用邮箱"></label>
+        <label class="field">收信服务器（IMAP）<input class="input" name="imap_host" value="{{.Box.IMAPHost}}" placeholder="不填就不读回信"></label>
+        <label class="field">收信端口<input type="number" class="input" name="imap_port" value="{{.Box.IMAPPort}}" min="1" max="65535"></label>
+        <label class="field">收信用户名<input class="input" name="imap_user" value="{{.Box.IMAPUser}}" placeholder="不填就用邮箱"></label>
+        <label class="field">收信密码<input type="password" class="input" name="imap_pass" autocomplete="new-password" placeholder="{{if .HasIMAPPass}}已设置，不改就留空{{else}}不填就和上面的密码一样{{end}}"></label>
+    </div>
+    <label class="check" style="margin-top:12px"><input type="checkbox" name="save_to_sent" {{if .Box.SaveToSent}}checked{{end}}> 把发出的信存一份到邮箱的「已发送」</label>
+</details>
+{{end}}
+{{define "limitfields"}}
+<label class="field" style="max-width:280px">每天最多发几封<input type="number" class="input" name="daily_limit" min="0" max="{{.Max}}" step="1" inputmode="numeric" value="{{if .Limit}}{{.Limit}}{{end}}" placeholder="不填就不限制"></label>
+<p class="small muted">建议：用了一段时间的公司邮箱每天 {{.Suggested}} 封以内，个人邮箱（Gmail、QQ、163 等）每天 50 封以内。发得太多，容易进垃圾箱或被邮箱服务商停用。</p>
+<label class="check"><input type="checkbox" name="warmup" {{if .Warmup}}checked{{end}}> 预热：从每天 {{.Start}} 封慢慢加</label>
+<p class="small muted">刚注册的邮箱或域名建议打开。第一天最多 {{.Start}} 封，以后每个发过开发信的日子多 {{.Step}} 封（10、15、20、25……），加到你设的上限为止，上限 100 封时要 19 天。没发信的日子不算。</p>
+{{end}}
+{{template "head" .Title}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "mailbox" $}}
+    <main class="main">
+        <div class="page page-narrow">
+            <div class="page-head"><h1>我的邮箱</h1></div>
+            {{if .Box.PollError}}<div class="alert alert-warn small" role="alert">上次读回信失败，5 分钟后会再试：{{.Box.PollError}}</div>{{end}}
+            <section class="card stack">
+                <p class="small muted">你建的轮次、自动跟进和回复都从这个邮箱发，客户回信也从这里读。</p>
+                <div class="row" style="gap:10px">
+                    {{if .Box.From}}<span style="overflow-wrap:anywhere">{{.Box.From}}</span>{{else}}<span class="muted">还没有邮箱</span>{{end}}
+                    {{if .CanSend}}<span class="tag tag-ok">能发信</span>{{else}}<span class="tag tag-warn">不能发信</span>{{end}}
+                    {{if .CanRead}}<span class="tag tag-ok">能收信</span>{{else if .CanSend}}<span class="tag tag-warn">不能收信</span>{{end}}
+                    {{if .Box.Assigned}}<span class="tag tag-muted">管理员分配</span>{{end}}
+                </div>
+                {{if .Box.Assigned}}<p class="small">这个邮箱是管理员分配的，你可以用它收发信。要换邮箱请找管理员。</p>
+                {{else}}<form class="stack" id="mailbox-form">
+                    <div class="alert alert-warn small" role="alert" data-error hidden></div>
+                    {{template "mailboxfields" .}}
+                    <div class="row" style="gap:8px"><button class="btn btn-primary btn-sm">测试并保存</button></div>
+                </form>{{end}}
+                {{if .CanSend}}<div><button type="button" class="btn btn-outline btn-sm" id="mailbox-test">发一封测试信给自己</button></div>{{end}}
+            </section>
+            {{if .CanSend}}{{with .Limit}}<section class="card stack">
+                <h2 class="set-h">每天发多少</h2>
+                <p class="small">今天已经发了 {{.Q.Used}} 封{{if .Q.Limited}}，今天最多 {{.Q.Today}} 封，还能发 {{.Q.Left}} 封开发信{{else}}，没有设上限{{end}}。{{if .Q.Warming}}预热第 {{.Q.WarmupDay}} 天，会慢慢加到 {{.Q.Limit}} 封。{{end}}</p>
+                {{if .Shared}}<p class="small">还有别人也用这个邮箱，他设的上限更小，所以按他的算。</p>{{end}}
+                {{if $.Box.Assigned}}<p class="small">{{if .Limit}}管理员设的上限是每天 {{.Limit}} 封{{if .Warmup}}，已打开预热{{end}}。{{else}}管理员没有设上限。{{end}}要改请找管理员。</p>
+                {{else}}<form class="stack-sm" id="limit-form">
+                    {{template "limitfields" .}}
+                    <div><button class="btn btn-primary btn-sm">保存</button></div>
+                </form>{{end}}
+                <p class="small muted">群发、自动跟进、单独写给一家的信都算在内，一封信抄送几个人也算一封。发满后剩下的人留着，第二天自动接着发。回复客户不受限制，但也算进今天发的数量。每天按{{tzLabel}}零点重新算。</p>
+            </section>{{end}}
+            <section class="card stack">
+                <h2 class="set-h">检查发信域名</h2>
+                <p class="small muted">看看域名的 SPF、DMARC 和 DKIM 设好了没有。没设好，信容易进垃圾箱。只在你点的时候查，不会改任何东西。</p>
+                <form class="row" id="domain-form" style="gap:10px;align-items:flex-end">
+                    <label class="field" style="flex:1;min-width:180px;max-width:280px">DKIM selector（可以不填）<input class="input" name="selector" maxlength="100" autocomplete="off" placeholder="不知道就空着"></label>
+                    <button class="btn btn-outline btn-md">检查发信域名</button>
+                </form>
+                <div id="domain-result" class="stack-sm" aria-live="polite" hidden></div>
+            </section>{{end}}
+            <form class="card stack" id="signature-form">
+                <h2 class="set-h">姓名和签名</h2>
+                <label class="field">发信人姓名<input class="input" name="sender_name" value="{{.SenderName}}" maxlength="80" placeholder="英文信建议写英文名"></label>
+                <label class="field">签名<textarea class="textarea" name="signature" rows="4" placeholder="Best regards,&#10;Alex">{{.Box.Signature}}</textarea><span class="hint">加在每封信末尾</span></label>
+                <div><button class="btn btn-primary btn-sm">保存</button></div>
+            </form>
+        </div>
+    </main>
+</div>
+{{template "foot"}}
+<script src="{{asset "/static/mailbox.js"}}"></script>
+</body>
+</html>

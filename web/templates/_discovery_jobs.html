@@ -1,0 +1,16 @@
+{{define "discovery-jobs"}}{{range .Jobs}}
+<div class="job-row" data-job="{{.ID}}" data-active="{{if .Active}}1{{else}}0{{end}}" data-pending="{{.QueuedCount}}">
+    <div class="job-main">
+        <div class="job-title"><strong>{{.Place}}</strong> <span class="tag {{.StatusClass}}">{{.StatusLabel}}</span> <span class="tiny muted nowrap">#{{.ID}} · {{shortTime .CreatedAt}}</span></div>
+        <div class="small">{{.Progress}}</div>
+        <div class="tiny muted">待确认 {{.QueuedCount}} 家 · 已批准 {{.ApprovedCount}} 家{{if .BelowThresholdCount}} · 分数不够 {{.BelowThresholdCount}} 家{{end}}{{if .FailedCount}} · 没评成 {{.FailedCount}} 家{{end}}</div>
+    </div>
+    <div class="job-actions">
+        {{if .CanCancel}}<button type="button" class="btn btn-outline btn-sm" data-job-do="cancel" data-ask="取消这个任务？已经找到的店会留着，以后可以接着做。">取消</button>{{end}}
+        {{if .ResumeLabel}}<button type="button" class="btn btn-primary btn-sm" data-job-do="resume">{{.ResumeLabel}}</button>{{end}}
+        {{if .FailedCount}}<button type="button" class="btn btn-outline btn-sm" data-job-do="retry">重评没评成的 {{.FailedCount}} 家</button>{{end}}
+    </div>
+    {{if .Note}}<div class="alert {{.NoteClass}} small job-note">{{.Note}}</div>{{end}}
+    {{if .Issues}}<details class="fold job-note"><summary class="small">没评成和还没评的店</summary><ul class="job-issues small">{{range .Issues}}<li>{{.Name}} <span class="muted">{{if .Failed}}没评成{{with .Error}}：{{.}}{{end}}{{else}}还没评{{end}}</span></li>{{end}}</ul></details>{{end}}
+</div>
+{{else}}<div class="empty">还没有任务。填好上面的国家和地区就能开始。</div>{{end}}{{end}}

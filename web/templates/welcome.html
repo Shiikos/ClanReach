@@ -1,0 +1,107 @@
+{{template "head" "第一次使用"}}
+<body>
+{{template "trialbar"}}
+<main class="welcome">
+    <div class="stack" style="width:min(620px,100%)">
+        <div>
+            <div class="small" style="color:var(--primary-hover)">欢迎使用 · 只需要设置一次</div>
+            <h1 style="font-size:26px;margin-top:6px">先花 2 分钟做好两件事</h1>
+        </div>
+        <ol class="stepper" style="--n:2" id="w-steps">
+            <li data-i="1">1 发件邮箱</li>
+            <li data-i="2">2 AI 设置</li>
+        </ol>
+        <section class="card stack" style="padding:28px">
+            <div class="stack" data-step="1">
+                <div><h2 style="font-size:19px">用哪个邮箱发信？</h2><p class="small muted" style="margin-top:4px">客户看到的发件人就是这个邮箱。回信也会回到这里。</p></div>
+                <label class="field">发件邮箱<input type="email" class="input" id="w-email" value="{{.From}}" placeholder="you@company.com" autocomplete="email"></label>
+                <label class="field">邮箱密码（应用密码）<input type="password" class="input" id="w-pass" autocomplete="new-password" placeholder="{{if .HasPass}}已设置，不改就留空{{else}}Microsoft 365 / Gmail 一般要用应用密码{{end}}"></label>
+                <div class="row" style="gap:10px">
+                    <button type="button" class="btn btn-outline btn-md" id="w-test">保存并发一封测试信给自己</button>
+                    <span class="small" id="w-test-res">{{if .SMTPProvider}}<span class="tag tag-ok">已设置 · {{.SMTPProvider}}</span>{{end}}</span>
+                </div>
+                <p class="tiny muted">服务器地址等技术参数会按邮箱自动识别，不需要填。认不出来时，到「我的邮箱」手动选。</p>
+            </div>
+            <div class="stack" data-step="2" hidden>
+                <div><h2 style="font-size:19px">AI 用哪个模型？</h2><p class="small muted" style="margin-top:4px">写信要好一点的模型；判断回信、整理名单这类杂活用便宜的就够了，能省钱。</p></div>
+                <label class="field">服务商<select class="select" id="w-prov">
+                    <option value="deepseek" {{if eq .Provider "deepseek"}}selected{{end}}>DeepSeek</option>
+                    <option value="gemini" {{if eq .Provider "gemini"}}selected{{end}}>Gemini</option>
+                    {{if or (eq .Provider "azure") (eq .Provider "vertex")}}<option value="keep" selected>保持现在的设置（{{.Provider}}）</option>{{end}}
+                </select></label>
+                <label class="field" id="w-key-wrap">密钥（API Key）<input type="password" class="input" id="w-key" autocomplete="off" placeholder="{{if .HasAIKey}}已设置，不改就留空{{else}}粘贴 API Key{{end}}"></label>
+                <label class="field">帮我写信、改信（模型名，可以不填）<input class="input" id="w-write" value="{{.WriteModel}}" placeholder="不填就和判断回信用同一个"></label>
+                <p class="tiny muted">整理名单、判断回信用服务商的默认便宜模型。具体模型名和 API Key 在「设置 › AI」里可以改，一般不用动。</p>
+                <div><button type="button" class="btn btn-outline btn-sm" id="w-ai-test">测试 AI 连接</button></div>
+            </div>
+            <div class="row between" style="border-top:1px solid var(--border);padding-top:16px">
+                <button type="button" class="btn btn-ghost btn-md" id="w-back">以后再说</button>
+                <button type="button" class="btn btn-primary btn-md" id="w-next">下一步</button>
+            </div>
+        </section>
+        <p class="tiny muted" style="text-align:center">以后在任何页面右下角都能点「?」重新看操作说明。</p>
+    </div>
+</main>
+<style>
+.welcome { min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: clamp(24px, 8vh, 80px) 16px 40px; }
+</style>
+<script src="{{asset "/static/app.js"}}"></script>
+<script>
+(function () {
+    const $ = (s) => document.querySelector(s);
+    let step = Math.min(2, Math.max(1, parseInt('{{.Step}}', 10) || 1));
+    function draw() {
+        document.querySelectorAll('[data-step]').forEach((el) => { el.hidden = +el.dataset.step !== step; });
+        document.querySelectorAll('#w-steps li').forEach((li) => { const i = +li.dataset.i; li.className = i < step ? 'done' : (i === step ? 'cur' : ''); if (i === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+        $('#w-back').textContent = step === 1 ? '以后再说' : '上一步';
+        $('#w-next').textContent = step === 2 ? '完成，开始第一轮' : '下一步';
+        $('#w-key-wrap').hidden = $('#w-prov').value === 'keep';
+    }
+    $('#w-prov').addEventListener('change', draw);
+    async function save(s) {
+        if (s === 1) {
+            const email = $('#w-email').value.trim(), password = $('#w-pass').value;
+            if (!email) return true; // 没填就先跳过，首页会提醒
+            const d = await api.post('/api/welcome', { step: 'smtp', email, password });
+            $('#w-pass').value = '';
+            $('#w-test-res').innerHTML = '<span class="tag tag-ok">已设置 · ' + esc(d.provider || '') + '</span>';
+        } else if (s === 2) {
+            if ($('#w-prov').value === 'keep') return true;
+            await api.post('/api/welcome', { step: 'ai', provider: $('#w-prov').value, key: $('#w-key').value, write_model: $('#w-write').value });
+            $('#w-key').value = '';
+        }
+        return true;
+    }
+    $('#w-test').addEventListener('click', async function () {
+        busy(this, true, '保存并发送中');
+        try {
+            await save(1);
+            const d = await api.post('/api/mailbox/test');
+            $('#w-test-res').innerHTML = '<span class="tag tag-ok">' + esc(d.message) + '</span>';
+        } catch (e) { $('#w-test-res').innerHTML = '<span class="danger-text">' + esc(e.message) + '</span>'; }
+        busy(this, false);
+    });
+    $('#w-ai-test').addEventListener('click', async function () {
+        busy(this, true, '测试中');
+        try { await save(2); const d = await api.post('/api/settings/test-ai'); toast(d.message || 'AI 连接正常'); } catch (e) { toast(e.message, true); }
+        busy(this, false);
+    });
+    $('#w-next').addEventListener('click', async function () {
+        busy(this, true, '保存中');
+        try {
+            await save(step);
+            busy(this, false);
+            if (step === 2) { await api.post('/api/welcome', { step: 'skip', done: true }); location.href = '/campaigns/new'; return; }
+            step++; draw();
+        } catch (e) { busy(this, false); toast(e.message, true); }
+    });
+    $('#w-back').addEventListener('click', async () => {
+        if (step > 1) { step--; draw(); return; }
+        try { await api.post('/api/welcome', { step: 'skip', done: true }); } catch (e) { /* 不要紧 */ }
+        location.href = '/?skip=1';
+    });
+    draw();
+})();
+</script>
+</body>
+</html>

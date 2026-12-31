@@ -1,0 +1,17 @@
+{{template "head" .Title}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "users" $}}
+    <main class="main">
+        <div class="page">
+            <div class="page-head"><div><h1>安全记录</h1><div class="small muted" style="margin-top:4px">登录、改密码、绑定登录方式和管理用户的记录，最近 300 条。<a href="/users">返回用户管理</a></div></div></div>
+            <section class="card"><div class="table-wrap"><table class="table">
+                <thead><tr><th>时间</th><th>做了什么</th><th>谁做的</th><th>对谁</th><th>IP</th><th>说明</th></tr></thead>
+                <tbody>{{range .Rows}}<tr><td class="small" style="white-space:nowrap">{{.At}}</td><td>{{.What}}</td><td>{{or .Actor "—"}}</td><td>{{or .Target "—"}}</td><td class="small">{{.IP}}</td><td class="small muted">{{.Detail}}</td></tr>{{else}}<tr><td colspan="6">还没有记录</td></tr>{{end}}</tbody>
+            </table></div></section>
+        </div>
+    </main>
+</div>
+{{template "foot"}}
+</body>
+</html>

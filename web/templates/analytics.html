@@ -1,0 +1,177 @@
+{{template "head" "统计"}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "stats" $}}
+    <main class="main">
+        <div class="page page-mid">
+            <div class="row between">
+                <div class="row" style="gap:10px">
+                    <div class="seg" role="tablist" aria-label="统计范围">
+                        <a role="tab" class="{{if eq .Range "round"}}is-on{{end}}" aria-selected="{{eq .Range "round"}}" href="/analytics?range=round">本轮</a>
+                        <a role="tab" class="{{if eq .Range "year"}}is-on{{end}}" aria-selected="{{eq .Range "year"}}" href="/analytics?range=year">今年</a>
+                    </div>
+                    {{if and (eq .Range "round") .Rounds}}
+                    <label class="sr-only" for="round-pick">选哪一轮</label>
+                    <select id="round-pick" class="select input-sm" style="width:auto;max-width:260px">
+                        {{range .Rounds}}<option value="{{.ID}}" {{if $.Cur}}{{if eq .ID $.Cur.ID}}selected{{end}}{{end}}>{{.Name}}</option>{{end}}
+                    </select>
+                    {{end}}
+                </div>
+                <button type="button" class="btn btn-primary btn-md" id="save-png">保存为图片</button>
+            </div>
+
+            <section class="card shot" id="shot" aria-label="截图区域">
+                <div class="shot-top">
+                    <div>
+                        <div class="small muted">{{.Head}}</div>
+                        <div class="row" style="gap:28px;align-items:baseline;margin-top:6px;flex-wrap:wrap">
+                            <span class="row" style="gap:10px;align-items:baseline"><span class="big-num">{{.Read}}</span><span style="font-size:18px;color:var(--heading)">人已读</span></span>
+                            <span class="row" style="gap:10px;align-items:baseline"><span class="big-num">{{.Replied}}</span><span style="font-size:18px;color:var(--heading)">家店回复了</span></span>
+                        </div>
+                    </div>
+                    <dl class="shot-kpis">
+                        <div><dt>发出</dt><dd>{{.Sent}} 封</dd></div>
+                        <div><dt>已转销售</dt><dd>{{.Sales}} 家</dd></div>
+                        <div><dt>回复率</dt><dd>{{.Rate}}</dd></div>
+                        <div><dt>已读率</dt><dd>{{.ReadRate}}</dd></div>
+                    </dl>
+                </div>
+
+                <div class="grid-2 shot-mid">
+                    <div class="stack-sm">
+                        <h2 class="shot-h">{{if eq .Range "round"}}这一轮的已读和回复{{else}}每一轮的已读和回复{{end}}</h2>
+                        {{range .Bars}}
+                        <div class="hbar"><span class="hbar-l ellipsis" title="{{.Name}}">{{.Name}}</span><div class="hbar-t"><div style="width:{{.Width}}%"></div></div><span class="hbar-n nowrap">{{.Read}} 人读 · {{.N}} 家回</span></div>
+                        {{else}}<p class="small muted">还没有数据。</p>{{end}}
+                    </div>
+                    <div class="stack-sm">
+                        <h2 class="shot-h">回复来自</h2>
+                        {{range .Countries}}<div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--border)"><span>{{.Name}}</span><span class="strong" style="font-weight:500">{{.N}} 家</span></div>
+                        {{else}}<p class="small muted">还没有回复。</p>{{end}}
+                    </div>
+                </div>
+
+                <div class="stack-sm">
+                    <h2 class="shot-h">回复的店</h2>
+                    <div class="store-grid">
+                        {{range .Stores}}<div class="store-it"><div class="ellipsis" style="font-weight:500;color:var(--heading)">{{.Name}}</div><div class="tiny muted ellipsis">{{.Meta}}</div></div>{{end}}
+                        {{if gt .More 0}}<div class="store-it"><div style="font-weight:500;color:var(--heading)">+ 另外 {{.More}} 家</div><div class="tiny muted">在「回信」里看全部</div></div>{{end}}
+                        {{if not .Stores}}<p class="small muted">还没有店回复。</p>{{end}}
+                    </div>
+                </div>
+                <div class="tiny muted" style="text-align:right">{{if .Brand}}{{.Brand}} · {{end}}数据截至 {{.Today}}</div>
+            </section>
+            <p class="tiny muted" style="margin-top:-8px">白框里就是截图范围；「保存为图片」直接导出这一块，不用自己裁。</p>
+
+            <section class="card stack" aria-label="哪类店回得多">
+                <div class="row between" style="align-items:flex-start">
+                    <div><h2 style="font-size:17px">哪类店回得多</h2><div class="small muted" style="margin-top:2px">按国家和店铺类型看回复率。下次导入名单时，回得多的会排在前面先发。给自己看，不在截图范围里。</div></div>
+                    <span class="tag tag-muted">{{.Head}}</span>
+                </div>
+                <div class="row" style="gap:20px;align-items:flex-start;flex-wrap:wrap">
+                    <div class="stack-sm" style="flex:1;min-width:260px">
+                        <div class="row between"><b class="small">按国家</b>{{with $.ByCountry.Note}}<span class="tiny green">{{.}}</span>{{end}}</div>
+                        <div class="table-wrap"><table class="table table-sm">
+                            <thead><tr><th>国家</th><th class="num">发出</th><th class="num">已读</th><th class="num">回复</th><th class="num">回复率</th></tr></thead>
+                            <tbody>{{range $.ByCountry.Rows}}<tr{{if .Best}} class="is-best"{{end}}><td>{{.Name}}</td><td class="num">{{.Sent}}</td><td class="num">{{.Read}}</td><td class="num">{{.Replied}}</td><td class="num">{{.Rate}}</td></tr>{{else}}<tr><td colspan="5" class="empty small">还没有发出的信。</td></tr>{{end}}</tbody>
+                        </table></div>
+                    </div>
+                    <div class="stack-sm" style="flex:1;min-width:260px">
+                        <div class="row between"><b class="small">按店铺类型</b>{{with $.ByType.Note}}<span class="tiny green">{{.}}</span>{{end}}</div>
+                        <div class="table-wrap"><table class="table table-sm">
+                            <thead><tr><th>店铺类型</th><th class="num">发出</th><th class="num">已读</th><th class="num">回复</th><th class="num">回复率</th></tr></thead>
+                            <tbody>{{range $.ByType.Rows}}<tr{{if .Best}} class="is-best"{{end}}><td>{{.Name}}</td><td class="num">{{.Sent}}</td><td class="num">{{.Read}}</td><td class="num">{{.Replied}}</td><td class="num">{{.Rate}}</td></tr>{{else}}<tr><td colspan="5" class="empty small">还没有发出的信。</td></tr>{{end}}</tbody>
+                        </table></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card stack" aria-label="邮箱服务商表现">
+                <div class="row between" style="align-items:flex-start">
+                    <div><h2 style="font-size:17px">邮箱服务商表现</h2><div class="small muted" style="margin-top:2px">按对方用的邮箱分组，看信有没有送到、哪类邮箱回得多。给自己看，不在截图范围里。</div></div>
+                    <span class="tag tag-muted">{{.Head}}</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th>服务商</th><th>发出</th><th>退信</th><th>回复</th><th>送达情况</th></tr></thead>
+                        <tbody>
+                        {{range .ISPs}}<tr><td>{{.Name}}</td><td>{{.Sent}}</td><td>{{.Bounced}}</td><td>{{.Replied}} 家</td><td><span class="tag {{.Cls}}">{{.Health}}</span></td></tr>
+                        {{else}}<tr><td colspan="5" class="empty">还没有发出过信。</td></tr>{{end}}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="tiny muted">「送达情况」看退信比例：低于 6% 正常，6% 到 15% 注意，15% 以上有问题。有问题时可以放慢发送间隔、少用促销字眼，或者先清一遍名单。打开率等细数据在每一轮的详情里。</p>
+            </section>
+
+            <section class="card stack" aria-label="AI 历史洞察">
+                <div class="row between"><h2 style="font-size:17px">AI 历史洞察</h2><button type="button" class="btn btn-outline btn-sm" id="insights-btn">让 AI 分析</button></div>
+                <div id="insights" class="ai-markdown small"><p class="muted">AI 会看所有轮次的主题、回复和服务商数据，说说哪类信回得多、下一轮怎么写。要十几秒。</p></div>
+            </section>
+
+            <section class="card card-flush" aria-label="各轮对比">
+                <div class="card-head" style="padding:18px 20px 0"><h2 style="font-size:17px">各轮对比</h2></div>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th>轮次</th><th>发出</th><th>已读</th><th>已读率</th><th>回复</th><th>已转销售</th><th class="hide-sm">发出日期</th></tr></thead>
+                        <tbody>
+                        {{range .Compare}}<tr><td><a href="/campaigns/{{.ID}}">{{.Name}}</a></td><td>{{.Sent}}</td><td>{{.Read}} 人</td><td>{{.ReadRate}}</td><td>{{.Replied}} 家</td><td>{{.Sales}} 家</td><td class="hide-sm nowrap">{{.DateText}}</td></tr>
+                        {{else}}<tr><td colspan="7" class="empty">还没有发出过的轮次。</td></tr>{{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+<style>
+.shot { display: flex; flex-direction: column; gap: 28px; padding: 28px; border: 1px solid var(--line); }
+.shot-top { display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; align-items: flex-end; }
+.shot-kpis { display: flex; gap: 32px; margin: 0; }
+.shot-kpis dt { font-size: 13px; color: var(--muted); }
+.shot-kpis dd { margin: 4px 0 0; font-size: 20px; font-weight: 500; color: var(--heading); }
+.shot-h { font-size: 15px; color: var(--heading); }
+.shot-mid { gap: 32px; }
+.hbar { display: grid; grid-template-columns: minmax(80px, 140px) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.hbar-t { background: var(--gray-bg); border-radius: 4px; height: 22px; overflow: hidden; }
+.hbar-t > div { height: 100%; background: var(--chart); border-radius: 4px; }
+.hbar-n { text-align: right; color: var(--heading); }
+.store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.store-it { background: var(--bg); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.seg a { min-height: 32px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 8px; color: var(--muted); font-weight: 500; font-size: 14px; }
+.seg a.is-on { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+@media (max-width: 600px) { .shot { padding: 18px; } .shot-kpis { gap: 18px; } }
+</style>
+{{template "foot"}}
+<script src="{{asset "/static/vendor/html2canvas/html2canvas.min.js"}}"></script>
+<script src="{{asset "/static/vendor/marked/marked.min.js"}}"></script>
+<script src="{{asset "/static/vendor/dompurify/purify.min.js"}}"></script>
+<script src="{{asset "/static/ai-markdown.js"}}"></script>
+<script>
+document.getElementById('save-png').addEventListener('click', async function () {
+    if (!window.html2canvas) { toast('截图组件没加载出来，检查一下网络', true); return; }
+    busy(this, true, '生成中');
+    try {
+        const canvas = await html2canvas(document.getElementById('shot'), { scale: 2, backgroundColor: '#FFFFFB' });
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = '统计-{{.Today}}.png';
+        a.click();
+    } catch (e) { toast('没存成：' + e.message, true); }
+    busy(this, false);
+});
+const rp = document.getElementById('round-pick');
+if (rp) rp.addEventListener('change', () => { location.href = '/analytics?range=round&id=' + rp.value; });
+const ib = document.getElementById('insights-btn');
+ib.addEventListener('click', async () => {
+    busy(ib, true, 'AI 分析中');
+    try {
+        const d = await api.post('/api/analytics/insights', {});
+        document.getElementById('insights').innerHTML = '';
+        renderAIMarkdown(d.result || '', 'insights');
+        busy(ib, false);
+        ib.textContent = '重新分析';
+    } catch (e) { toast(e.message, true); busy(ib, false); }
+});
+</script>
+</body>
+</html>

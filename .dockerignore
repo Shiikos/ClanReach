@@ -1,0 +1,11 @@
+.git
+.env
+data
+uploads
+attachments
+backups
+*.db
+*.db-shm
+*.db-wal
+*.db.before-upgrade-*
+master.key

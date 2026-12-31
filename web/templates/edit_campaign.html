@@ -1,0 +1,524 @@
+{{template "head" "改这一轮"}}
+<link href="{{asset "/static/vendor/quill/quill.snow.css"}}" rel="stylesheet">
+<body>
+<div class="app">
+    {{template "sidebar" nav "rounds" $}}
+    <main class="main">
+        <div class="page page-wide stack">
+            <a href="/campaigns/{{.Campaign.ID}}" class="back-link">← 返回这一轮</a>
+            <h1>改这一轮</h1>
+
+            {{if .Error}}<div class="alert alert-error" role="alert">{{.Error}}</div>{{end}}
+            {{if gt .Campaign.Stats.Sent 0}}<div class="alert alert-warning">这一轮已经发出 {{.Campaign.Stats.Sent}} 封。改信只影响还没发的 {{.Campaign.Stats.Pending}} 封，已经发出去的不会变。</div>{{end}}
+
+            <form id="campaign-form" method="POST" action="/campaigns/{{.Campaign.ID}}" novalidate class="stack">
+                <input type="hidden" name="purpose" id="purpose" value="{{.Purpose}}">
+                <input type="hidden" name="audience" id="audience" value="{{.Audience}}">
+                <input type="hidden" name="html_body" id="html_body">
+                <input type="hidden" name="html_body_b" id="html_body_b">
+                <input type="hidden" name="html_body_dealer" id="html_body_dealer">
+
+                <!-- 这一轮是什么 -->
+                <section class="card stack" style="gap:20px">
+                    <h2>这一轮是什么</h2>
+                    <label class="field">名字（只有你自己看得到）
+                        <input class="input" id="name" name="name" value="{{.Name}}" placeholder="例如：2027 春季展会邀请" required>
+                    </label>
+                    <fieldset class="stack-sm" style="border:0;padding:0;margin:0">
+                        <legend class="strong" style="font-size:15px;margin-bottom:10px">由头是什么？</legend>
+                        <div class="chips" data-pick-group="purpose" role="group" aria-label="由头">
+                            {{$p := .Purpose}}
+                            {{range $k := (list "展会邀请" "活动 / 促销" "新品上市" "其他")}}<button type="button" class="chip{{if eq $k $p}} is-on{{end}}" data-pick="{{$k}}" aria-pressed="{{if eq $k $p}}true{{else}}false{{end}}">{{$k}}</button>{{end}}
+                        </div>
+                        <p class="hint">写信时「按由头起草」会用到。</p>
+                    </fieldset>
+                    <fieldset class="stack-sm" style="border:0;padding:0;margin:0">
+                        <legend class="strong" style="font-size:15px;margin-bottom:10px">发给谁？</legend>
+                        {{$a := .Audience}}
+                        <div class="choice-grid" data-pick-group="audience" role="radiogroup" aria-label="发给谁">
+                            <button type="button" role="radio" class="choice-card{{if eq $a "老客户"}} is-on{{end}}" data-pick="老客户" aria-checked="{{if eq $a "老客户"}}true{{else}}false{{end}}"><span class="t">老客户</span><span class="d">已经在卖我们货的店</span></button>
+                            <button type="button" role="radio" class="choice-card{{if eq $a "新名单"}} is-on{{end}}" data-pick="新名单" aria-checked="{{if eq $a "新名单"}}true{{else}}false{{end}}"><span class="t">新名单</span><span class="d">新拿到的名单</span></button>
+                            <button type="button" role="radio" class="choice-card{{if eq $a "都发"}} is-on{{end}}" data-pick="都发" aria-checked="{{if eq $a "都发"}}true{{else}}false{{end}}"><span class="t">都发</span><span class="d">同一封信，两边都发</span></button>
+                        </div>
+                    </fieldset>
+                </section>
+
+                <!-- 名单 -->
+                <section class="card stack" style="gap:16px">
+                    <div class="row between">
+                        <h2>名单 <span class="small muted" id="people-count"></span></h2>
+                        {{if and .IsDraft (not .IsAI) (not .ABEnabled)}}<button type="button" class="btn btn-outline btn-md" id="add-toggle">＋ 加人</button>{{end}}
+                    </div>
+                    {{if and .IsDraft (not .IsAI) (not .ABEnabled)}}
+                    <div id="add-box" class="soft-box stack-sm" hidden>
+                        <label class="field">粘贴邮箱：一行一个，后面可以跟名字
+                            <textarea class="textarea" id="add-pasted" rows="4" placeholder="marco@example.com Marco&#10;sonia@example.org"></textarea>
+                        </label>
+                        <div class="row" style="gap:10px;flex-wrap:wrap">
+                            <span class="small muted">或者</span>
+                            <label class="btn btn-ghost btn-sm" for="add-file" style="cursor:pointer">选一个 Excel / CSV 名单</label>
+                            <input type="file" id="add-file" accept=".xlsx,.xlsm,.csv,.txt" class="sr-only">
+                            <span class="small muted" id="add-file-name"></span>
+                            <span class="spacer"></span>
+                            <button type="button" class="btn btn-ghost btn-md" id="add-cancel">取消</button>
+                            <button type="button" class="btn btn-primary btn-md" id="add-go">加进这一轮</button>
+                        </div>
+                        <p class="tiny muted">和新建时一样整理：重复、退订过、退过信、格式不对的会跳过；同店的抄送照客户里的设置。</p>
+                    </div>
+                    {{end}}
+                    <div class="table-wrap" style="max-height:360px">
+                        <table class="table" style="min-width:720px"><thead><tr><th>店名</th><th>称呼</th><th>国家</th><th>收件人</th><th>状态</th><th></th></tr></thead>
+                        <tbody id="people-rows"></tbody></table>
+                    </div>
+                    <p class="small muted">{{if .IsAI}}AI 逐个写的轮次不能改名单，要加人请开新一轮。{{else if .ABEnabled}}开了 A/B 测试，分组已经定好，名单不能再改。{{else if .IsDraft}}还没发出的人可以点 ✕ 去掉。{{else}}这一轮已经排期或发过，名单不能再改。要发给别人，请开新一轮（可以在轮次列表点「复制」）。{{end}}</p>
+                </section>
+
+                <!-- 写信 -->
+                {{if .IsAI}}
+                <section class="card stack-sm">
+                    <h2>写信</h2>
+                    <p class="small">这一轮是「AI 逐个写整封」，每家店的信都不一样，没有统一的正文可以改。每封信可以在这一轮详情的「名单」里点「看这封信」查看。</p>
+                    <div class="field"><span class="l">附件（可选）</span>{{template "attach-box" .Attachments}}<span class="tiny muted">还没发的信会带上，自动跟进的信不带。</span></div>
+                </section>
+                {{else}}
+                <div class="split">
+                    <section class="card split-main" style="gap:18px">
+                        <div class="row between">
+                            <h2>写信</h2>
+                            <div class="row" style="gap:12px;flex-wrap:wrap">
+                            <label class="row small" style="gap:6px"><span class="muted">用模板</span>
+                                <select class="select input-sm" id="tpl-pick" style="width:auto;max-width:220px"><option value="">选一个…</option></select>
+                            </label>
+                            <button type="button" class="btn btn-link btn-sm" id="tpl-save">把这封存成模板</button>
+                            {{if .RecentRounds}}
+                            <label class="row small" style="gap:6px"><span class="muted">用上次的信改</span>
+                                <select class="select input-sm" id="reuse" style="width:auto;max-width:240px"><option value="">选一轮…</option>{{range .RecentRounds}}{{if ne .ID $.Campaign.ID}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</select>
+                            </label>
+                            {{end}}
+                            </div>
+                        </div>
+                        <label class="field">主题
+                            <input class="input" id="subject" name="subject" value="{{.Subject}}" placeholder="例如：Meet us at NY NOW 2027">
+                        </label>
+                        <div class="field">
+                            <span class="l">正文</span>
+                            <div class="editor-wrap">
+                                <div class="editor-extra" role="toolbar" aria-label="插入">
+                                    <button type="button" id="insert-image-btn">插入图片</button>
+                                    <button type="button" id="insert-eml-btn">导入 EML 模板</button>
+                                    <input type="file" id="image-input" accept="image/*" hidden>
+                                    <input type="file" id="eml-input" accept=".eml" hidden>
+                                </div>
+                                <div id="editor"></div>
+                            </div>
+                        </div>
+                        <div class="row small" style="gap:6px">
+                            <span class="muted">插入：</span>
+                            <button type="button" class="chip chip-sm" data-field="{名字}">名字</button>
+                            <button type="button" class="chip chip-sm" data-field="{店名}">店名</button>
+                            <button type="button" class="chip chip-sm" data-field="{国家}">国家</button>
+                            <button type="button" class="chip chip-sm" data-field="{个性化开头}">个性化开头</button>
+                        </div>
+                        <div class="field"><span class="l">附件（可选）</span>{{template "attach-box" .Attachments}}<span class="tiny muted">第一封信会带上，自动跟进的信不带。</span></div>
+                        <div class="soft-box stack-sm">
+                            <div class="row between"><b>让 AI 帮忙</b><button type="button" class="btn btn-soft btn-sm" id="analyze-btn">检查回复率</button></div>
+                            <div id="analyze-result" hidden><div id="analyze-content" class="small"></div></div>
+                            <div class="row" style="gap:6px">
+                                <button type="button" class="btn btn-outline btn-sm" data-ai="draft">按「<span id="purpose-label">由头</span>」起草一版</button>
+                                <button type="button" class="btn btn-outline btn-sm" data-ai="native">改得更地道</button>
+                                <button type="button" class="btn btn-outline btn-sm" data-ai="shorter">缩短一点</button>
+                                <button type="button" class="btn btn-outline btn-sm" data-ai="translate">中文写，翻成英文</button>
+                            </div>
+                            {{if not .AIReady}}<p class="tiny warn-text">还没配 AI，先到「设置 › AI」填密钥。</p>{{end}}
+                        </div>
+                        {{if .Offers}}
+                        <div class="stack-sm">
+                            <div class="small"><b>加一句钩子</b> <span class="muted">（括号里是以前用过的回复率，在「设置 › 钩子库」里管理）</span></div>
+                            <div class="row" style="gap:6px">
+                                {{range .Offers}}<button type="button" class="chip chip-sm offer-chip" data-text="{{.Text}}" title="{{.Text}}">{{.Name}}{{if .ReplyRate}}（{{.ReplyRate}}）{{end}}</button>{{end}}
+                            </div>
+                        </div>
+                        {{end}}
+                        {{if not .ABEnabled}}
+                        <details class="soft-box" id="dealer-box" {{if .DealerOn}}open{{end}}>
+                            <summary class="strong" style="cursor:pointer;font-weight:500">老客户单独一个版本（<span id="dealer-n">0</span> 家老客户）</summary>
+                            <div class="stack-sm" style="padding-top:12px">
+                                <p class="small muted">上面那封发给新店；这里写给已经在卖我们货的老客户。不写（正文清空）就都用上面那封。</p>
+                                <label class="field">老客户版主题<input class="input" id="subject_dealer" name="subject_dealer" value="{{.SubjectDealer}}" placeholder="不填就用上面的主题"></label>
+                                <div class="field"><span class="l">老客户版正文</span><div class="editor-wrap"><div id="editor-d"></div></div></div>
+                                <div class="row small" style="gap:8px">
+                                    <button type="button" class="btn btn-outline btn-sm" id="copy-to-dealer">从新店版复制正文再改</button>
+                                    <span class="muted">右边预览翻到老客户时，看到的是这一版。</span>
+                                </div>
+                            </div>
+                        </details>
+                        {{end}}
+                        {{if or .ABEnabled .CanStartAB}}
+                        <details class="soft-box" id="ab-box" {{if .ABEnabled}}open{{end}}>
+                            <summary class="strong" style="cursor:pointer;font-weight:500">A/B 测试：{{if .ABEnabled}}B 版{{else}}再写一个版本比一比（可选）{{end}}</summary>
+                            <div class="stack-sm" style="padding-top:12px">
+                                {{if .ABEnabled}}
+                                <input type="hidden" name="ab_enabled" value="on">
+                                <p class="small muted">{{if .ABWinner}}已经定了剩下的人用 {{.ABWinner}} 版。{{if eq .ABWinner "B"}}改 B 版只影响还没补发的人。{{else}}B 版已经不会再发。{{end}}{{else}}改 B 版只影响 B 组还没发的人；等结果的人会用最后定下来的那版。{{end}}</p>
+                                {{else}}
+                                <label class="check small"><input type="checkbox" id="ab_enabled" name="ab_enabled" value="on"> 开启 A/B 测试</label>
+                                {{end}}
+                                <label class="field">B 版主题<input class="input" id="subject_b" name="subject_b" value="{{.SubjectB}}" placeholder="换一个说法，比如换个开场或换个钩子"></label>
+                                <div class="field"><span class="l">B 版正文</span><div class="editor-wrap"><div id="editor-b"></div></div></div>
+                                <div class="row small" style="gap:8px">
+                                    <button type="button" class="btn btn-outline btn-sm" id="copy-a-to-b">从 A 版复制正文</button>
+                                    {{if not .ABEnabled}}
+                                    <span>先随机挑三成的人一半发 A 一半发 B，</span>
+                                    <select class="select input-sm" id="ab_wait_hours" name="ab_wait_hours" style="width:auto" aria-label="等多久看结果"><option value="48" selected>48 小时</option><option value="24">24 小时</option><option value="72">72 小时</option></select>
+                                    <span>后看哪版回复多，再发给剩下的人</span>
+                                    {{end}}
+                                </div>
+                                {{if not .ABEnabled}}<p class="tiny muted">至少 20 个收件人才能用。不能和「按对方习惯时间」、老客户版一起用。人少也能用，但每版要发出 30 封以上才可能比出来，大约要 200 位收件人；比不出来就按 A 版发给剩下的人。</p>{{end}}
+                            </div>
+                        </details>
+                        {{end}}
+                    </section>
+
+                    <section class="card split-side" aria-label="预览" style="gap:12px">
+                        <div class="row between">
+                            <span class="small muted" style="font-weight:500">对方收到的样子</span>
+                            <div class="row" style="gap:4px">
+                                <button type="button" class="icon-btn" id="pv-prev" aria-label="上一家">‹</button>
+                                <span class="small" id="pv-pos">— / —</span>
+                                <button type="button" class="icon-btn" id="pv-next" aria-label="下一家">›</button>
+                            </div>
+                        </div>
+                        <div class="mail-preview" id="pv" style="padding:18px">
+                            <div class="head" id="pv-head">收件人：—<br>主题：—</div>
+                            <div id="pv-body" class="mail-body small">名单里还没有人。</div>
+                        </div>
+                        <p class="tiny muted">有名字就写 “Hi 名字,”，没有名字写 “Hi there,”。黄色那句是 AI 按这家店的店名和城市写的，每家不一样，可以点它直接改。</p>
+                        <div class="row" style="gap:6px">
+                            <label class="sr-only" for="test-to">测试收件邮箱</label>
+                            <input class="input input-sm" id="test-to" type="email" placeholder="你的邮箱" style="flex:1;min-width:150px">
+                            <button type="button" class="btn btn-outline btn-sm" id="test-send">先发一封给我看看</button>
+                        </div>
+                    </section>
+                </div>
+                {{end}}
+
+                <!-- 发送时间和跟进 -->
+                <section class="card stack-sm">
+                    <h2>发送时间和跟进</h2>
+                    <p class="small">{{if eq .Campaign.Status "scheduled"}}已经排好{{if eq .Campaign.ScheduleMode "sto"}}按每人最佳时间{{else}}定时{{end}}发送。{{else if eq .Campaign.Status "draft"}}还没排发送时间。{{else}}这一轮已经发出。{{end}}
+                        发送时间在 <a href="/campaigns/{{.Campaign.ID}}">这一轮的详情</a> 里排或取消。</p>
+                    {{if not .IsAI}}
+                    <label class="check"><input type="checkbox" id="auto_followup" name="auto_followup" {{if .Campaign.AutoFollowup}}checked{{end}}> 没回复的自动跟进</label>
+                    <p class="tiny muted">跟进信写什么、隔几天发、最多 2 封，在 <a href="/campaigns/{{.Campaign.ID}}?tab=follow">详情的「自动跟进」</a> 里改。</p>
+                    {{else}}
+                    <input type="hidden" name="auto_followup" value="{{if .Campaign.AutoFollowup}}on{{end}}">
+                    {{end}}
+                </section>
+
+                <div class="row between" style="margin-bottom:60px">
+                    <a href="/campaigns/{{.Campaign.ID}}" class="btn btn-ghost btn-md">取消</a>
+                    <button type="submit" class="btn btn-primary btn-lg" id="save-btn">保存修改</button>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+<style>
+.mail-preview .hl[contenteditable] { cursor: text; outline: none; }
+.mail-preview .hl:focus { box-shadow: 0 0 0 2px var(--amber); }
+.mail-body p { margin: 0 0 10px; }
+</style>
+{{template "foot"}}
+<script src="{{asset "/static/vendor/quill/quill.js"}}"></script>
+<script src="{{asset "/static/editor.js"}}"></script>
+<script src="{{asset "/static/attachments.js"}}"></script>
+<script src="{{asset "/static/vendor/marked/marked.min.js"}}"></script>
+<script src="{{asset "/static/vendor/dompurify/purify.min.js"}}"></script>
+<script src="{{asset "/static/ai-markdown.js"}}"></script>
+<script src="{{asset "/static/reply-coach.js"}}"></script>
+<script>
+(function () {
+    const $ = (s) => document.querySelector(s);
+    const campaignID = {{.Campaign.ID}};
+    const isAI = {{if .IsAI}}true{{else}}false{{end}};
+    const isDraft = {{if .IsDraft}}true{{else}}false{{end}};
+    const canEditList = isDraft && !isAI && {{if .ABEnabled}}false{{else}}true{{end}};
+    const STATUS = { pending: ['待发送', 'tag-warn'], scheduled: ['已排期', 'tag-warn'], ab_hold: ['等 A/B 结果', 'tag-warn'], sent: ['已发出', 'tag-muted'], read: ['打开过', 'tag-ok'], replied: ['回复了', 'tag-ok'], failed: ['发送失败', 'tag-bad'], bounced: ['地址无效', 'tag-bad'] };
+
+    // 由头和对象的点选由 app.js 统一处理（data-pick-group）。
+
+    // ---------- 名单 ----------
+    let people = JSON.parse({{jsString .PeopleJSON}}) || [];
+    function firstName(n) { n = (n || '').trim(); if (!n || /@|\d/.test(n)) return ''; return n.split(/\s+/)[0]; }
+    function greetOf(n) { const f = firstName(n); return f ? 'Hi ' + f + ',' : 'Hi there,'; }
+    function drawPeople() {
+        const tb = $('#people-rows');
+        const ccN = people.reduce((n, p) => n + (p.cc ? p.cc.length : 0), 0);
+        $('#people-count').textContent = people.length ? people.length + ' 家' + (ccN ? '（+' + ccN + ' 位抄送）' : '') : '';
+        if (!people.length) { tb.innerHTML = '<tr><td colspan="6" class="small muted">名单里还没有人。</td></tr>'; return; }
+        tb.innerHTML = people.map((p, i) => {
+            const st = STATUS[p.status] || [p.status, 'tag-none'];
+            const cc = p.cc || [];
+            return '<tr><td>' + (p.store ? esc(p.store) : '<span class="muted">—</span>') + (p.dealer ? ' <span class="tag tag-ok">老客户</span>' : '') + (p.variant === 'A' || p.variant === 'B' ? ' <span class="tag tag-none tiny">' + p.variant + ' 版</span>' : '') + '</td>' +
+                '<td>' + esc(greetOf(p.name)) + '</td><td>' + esc(p.country || '—') + '</td>' +
+                '<td><span class="tiny muted">TO</span> ' + esc(p.name || '') + ' <span class="muted">&lt;' + esc(p.email) + '&gt;</span>' +
+                (cc.length ? '<div class="tiny muted">抄送：' + cc.map((c) => esc(c.name ? c.name + ' <' + c.email + '>' : c.email)).join('，') + '</div>' : '') + '</td>' +
+                '<td><span class="tag ' + st[1] + '">' + esc(st[0]) + '</span></td>' +
+                '<td>' + (canEditList && p.status === 'pending' ? '<button type="button" class="btn btn-ghost btn-sm" data-rm="' + i + '" aria-label="从这一轮去掉 ' + esc(p.email) + '">✕</button>' : '') + '</td></tr>';
+        }).join('');
+        tb.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
+            const p = people[+b.dataset.rm];
+            if (!confirm('把 ' + p.email + ' 从这一轮去掉？')) return;
+            try { await api.del('/api/campaigns/' + campaignID + '/recipients/' + p.id); people.splice(+b.dataset.rm, 1); toast('已去掉'); drawPeople(); syncDealerBox(); if (pvIndex >= people.length) pvIndex = 0; renderPreview(); }
+            catch (e) { toast(e.message, true); }
+        }));
+    }
+    drawPeople();
+
+    const addBox = $('#add-box');
+    if (addBox) {
+        const file = $('#add-file');
+        $('#add-toggle').addEventListener('click', () => { addBox.hidden = !addBox.hidden; if (!addBox.hidden) $('#add-pasted').focus(); });
+        $('#add-cancel').addEventListener('click', () => { addBox.hidden = true; $('#add-pasted').value = ''; file.value = ''; $('#add-file-name').textContent = ''; });
+        let fileCopy = null;
+        file.addEventListener('change', async () => {
+            const f = file.files[0]; fileCopy = null;
+            $('#add-file-name').textContent = f ? f.name : '';
+            // 先读进内存，原文件之后被改动也不影响上传。
+            if (f) { try { fileCopy = new File([await f.arrayBuffer()], f.name, { type: f.type }); } catch (e) { toast('读不了这个文件，请关掉 Excel 后重新选一次', true); file.value = ''; $('#add-file-name').textContent = ''; } }
+        });
+        function listForm(extra) {
+            const fd = new FormData();
+            const pasted = $('#add-pasted').value.trim();
+            if (pasted) fd.append('pasted', pasted); else if (fileCopy) fd.append('excel', fileCopy); else return null;
+            if (extra) Object.keys(extra).forEach((k) => fd.append(k, extra[k]));
+            return fd;
+        }
+        $('#add-go').addEventListener('click', async function () {
+            let fd = listForm();
+            if (!fd) { toast('先粘贴邮箱或选一个名单文件', true); return; }
+            busy(this, true, '整理中');
+            try {
+                // 和新建一样先认列；没表头时按系统猜的列来。
+                const pv = await api.post('/api/campaigns/preview-recipients', fd);
+                let extra = null;
+                if (pv.needs_confirm) {
+                    const m = (pv.columns || []).map((c) => c.guess || 'skip');
+                    if (!m.includes('email')) throw new Error(pv.error || '认不出哪一列是邮箱，请在表格第一行写上 email 表头');
+                    extra = { mapping: m.join(','), has_header: pv.has_header ? '1' : '0' };
+                }
+                const d = await api.post('/api/campaigns/' + campaignID + '/recipients', listForm(extra));
+                toast(d.message);
+                setTimeout(() => location.reload(), 700);
+            } catch (e) { toast(e.message, true); }
+            busy(this, false);
+        });
+    }
+
+    if (isAI) {
+        $('#campaign-form').addEventListener('submit', (e) => {
+            if (!$('#name').value.trim()) { e.preventDefault(); toast('给这一轮起个名字', true); }
+        });
+        return;
+    }
+
+    // ---------- 写信（和新建第 3 步一样） ----------
+    const TOOLBAR = [['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['link', 'clean']];
+    initEmailEditor({ initialHTML: {{jsString .HTMLBody}}, toolbar: TOOLBAR, placeholder: 'Hi {名字},\n\n{个性化开头}\n\n…' });
+    let quillB = null, quillD = null, pvTimer = null;
+    const schedulePreview = () => { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 400); };
+    const initialDealer = {{jsString .HTMLDealer}}, initialB = {{jsString .HTMLBodyB}};
+    function dealerQuill() {
+        if (!quillD) { quillD = new Quill('#editor-d', { theme: 'snow', modules: { toolbar: TOOLBAR } }); if (initialDealer) setMailHTML(quillD, initialDealer); quillD.on('text-change', schedulePreview); }
+        return quillD;
+    }
+    function bQuill() {
+        if (!quillB) { quillB = new Quill('#editor-b', { theme: 'snow', modules: { toolbar: TOOLBAR } }); if (initialB) setMailHTML(quillB, initialB); }
+        return quillB;
+    }
+    const dealerBox = $('#dealer-box'), abBox = $('#ab-box');
+    function dealerOn() { return !!quillD && !!dealerBox && !dealerBox.hidden && quillD.getText().trim().length > 0; }
+    function syncDealerBox() {
+        if (!dealerBox) return;
+        const n = people.filter((p) => p.dealer).length;
+        // 已经写过老客户版就一直显示，方便改或清空。
+        dealerBox.hidden = !({{if .DealerOn}}true{{else}}false{{end}} || (n > 0 && n < people.length));
+        $('#dealer-n').textContent = n;
+    }
+    syncDealerBox();
+    if (dealerBox) { if (dealerBox.open) dealerQuill(); dealerBox.addEventListener('toggle', function () { if (this.open) dealerQuill(); }); }
+    if (abBox) { if (abBox.open) bQuill(); abBox.addEventListener('toggle', function () { if (this.open) bQuill(); }); }
+    const abCheck = $('#ab_enabled');
+    if (abCheck) abCheck.addEventListener('change', function () { if (this.checked) bQuill(); });
+    const abOn = () => !!abBox && (abCheck ? abCheck.checked : true);
+
+    let lastRange = null;
+    quill.on('editor-change', () => { const r = quill.getSelection(); if (r) lastRange = r; });
+    quill.on('text-change', schedulePreview);
+    $('#subject').addEventListener('input', schedulePreview);
+
+    const purposeLabel = () => { $('#purpose-label').textContent = $('#purpose').value || '由头'; };
+    $('#purpose').addEventListener('change', purposeLabel); purposeLabel();
+
+    document.querySelectorAll('[data-field]').forEach((b) => b.addEventListener('click', () => {
+        const at = lastRange ? lastRange.index : Math.max(quill.getLength() - 1, 0);
+        quill.insertText(at, b.dataset.field, 'user');
+        quill.setSelection(at + b.dataset.field.length, 0);
+    }));
+    document.querySelectorAll('.offer-chip').forEach((b) => b.addEventListener('click', () => {
+        const t = b.dataset.text;
+        const at = lastRange ? lastRange.index : Math.max(quill.getLength() - 1, 0);
+        quill.insertText(at, '\n' + t + '\n', 'user');
+        quill.setSelection(at + t.length + 2, 0);
+    }));
+
+    // 模板、上次的信
+    let templates = [];
+    async function loadTemplates() {
+        try {
+            const d = await api.get('/api/templates');
+            templates = d.templates || [];
+            $('#tpl-pick').innerHTML = '<option value="">' + (templates.length ? '选一个…' : '还没有模板') + '</option>' + templates.map((t) => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
+        } catch (e) { /* 模板读不到不影响写信 */ }
+    }
+    loadTemplates();
+    $('#tpl-pick').addEventListener('change', function () {
+        const t = templates.find((x) => String(x.id) === this.value);
+        this.value = '';
+        if (!t) return;
+        if (quill.getText().replace(/\s|\{[^}]*\}|Hi/g, '').length > 10 && !confirm('用模板「' + t.name + '」替换现在写的？')) return;
+        $('#subject').value = t.subject; setMailHTML(quill, t.html); toast('已用模板「' + t.name + '」，改一改再保存');
+        renderPreview();
+    });
+    $('#tpl-save').addEventListener('click', async function () {
+        const name = prompt('模板叫什么？比如：展会邀请、新品上市、节日备货'); if (!name || !name.trim()) return;
+        try { const d = await api.post('/api/templates', { name: name.trim(), subject: $('#subject').value, html: quill.root.innerHTML }); toast(d.message); loadTemplates(); }
+        catch (e) { toast(e.message, true); }
+    });
+    const reuse = $('#reuse');
+    if (reuse) reuse.addEventListener('change', async () => {
+        if (!reuse.value) return;
+        if (quill.getText().replace(/\s|\{[^}]*\}|Hi/g, '').length > 10 && !confirm('用那一轮的信替换现在写的？')) { reuse.value = ''; return; }
+        try { const d = await api.get('/api/campaigns/' + reuse.value + '/content'); $('#subject').value = d.subject; setMailHTML(quill, d.html); toast('已换成那一轮的信，改一改再保存'); }
+        catch (e) { toast(e.message, true); }
+        reuse.value = '';
+    });
+    const copyDealer = $('#copy-to-dealer');
+    if (copyDealer) copyDealer.addEventListener('click', () => {
+        const q = dealerQuill();
+        if (q.getText().trim() && !confirm('老客户版正文会被覆盖，确定吗？')) return;
+        setMailHTML(q, quill.root.innerHTML);
+        if (!$('#subject_dealer').value.trim()) $('#subject_dealer').value = $('#subject').value;
+        renderPreview();
+    });
+    const copyB = $('#copy-a-to-b');
+    if (copyB) copyB.addEventListener('click', () => {
+        const q = bQuill();
+        if (q.getText().trim() && !confirm('B 版正文会被 A 版覆盖，确定吗？')) return;
+        setMailHTML(q, quill.root.innerHTML);
+        if (!$('#subject_b').value) $('#subject_b').value = $('#subject').value;
+        if (abCheck) abCheck.checked = true;
+    });
+
+    // AI 帮手
+    document.querySelectorAll('[data-ai]').forEach((b) => b.addEventListener('click', async () => {
+        busy(b, true, 'AI 在写');
+        try {
+            const d = await api.post('/api/ai/rewrite', { action: b.dataset.ai, purpose: ($('#purpose').value || '其他') + '。' + ($('#name').value || ''), subject: $('#subject').value, html: quill.root.innerHTML });
+            $('#subject').value = d.subject;
+            setMailHTML(quill, d.html);
+            toast('写好了，看一下再改');
+        } catch (e) { toast(e.message, true); }
+        busy(b, false);
+    }));
+    $('#analyze-btn').addEventListener('click', async function () {
+        const subject = $('#subject').value, html = quill.root.innerHTML;
+        if (!subject || !quill.getText().trim()) { toast('先写主题和正文', true); return; }
+        busy(this, true, '检查中');
+        try { const d = await api.post('/api/analyze', { subject, html_body: html }); renderReplyCoach(d); $('#analyze-result').hidden = false; }
+        catch (e) { toast(e.message, true); }
+        busy(this, false);
+    });
+
+    // ---------- 预览 ----------
+    let pvIndex = 0;
+    const openers = {};
+    async function loadOpener(p) {
+        if (openers[p.email] !== undefined) return;
+        openers[p.email] = null;
+        try { const d = await api.post('/api/ai/opener', { email: p.email, store: p.store, country: p.country }); openers[p.email] = d.opener || ''; }
+        catch (e) { openers[p.email] = ''; }
+        renderPreview();
+    }
+    function renderPreview() {
+        const p = people[pvIndex];
+        const useB = p && p.variant === 'B' && quillB;
+        const useDealer = p && !useB && p.dealer && dealerOn();
+        $('#pv-pos').textContent = people.length ? (pvIndex + 1) + ' / ' + people.length : '— / —';
+        let html = useB ? quillB.root.innerHTML : useDealer ? quillD.root.innerHTML : quill.root.innerHTML;
+        let subj = $('#subject').value;
+        if (useB && $('#subject_b').value.trim()) subj = $('#subject_b').value;
+        if (useDealer && $('#subject_dealer').value.trim()) subj = $('#subject_dealer').value;
+        if (!p) { $('#pv-head').innerHTML = '收件人：—<br>主题：' + esc(subj || '—'); return; }
+        const fn = firstName(p.name) || 'there';
+        const rep = (s) => s.replace(/\{\s*(名字|first[\s_-]*name)\s*\}|\[\s*name\s*\]/gi, esc(fn)).replace(/\{\s*(店名|store[\s_-]*name|company)\s*\}/gi, esc(p.store || 'your store')).replace(/\{\s*(国家|country)\s*\}/gi, esc(p.country || ''));
+        html = rep(html);
+        if (/\{\s*(个性化开头|opener)\s*\}/i.test(html)) {
+            const o = openers[p.email];
+            if (o === undefined) loadOpener(p);
+            const cell = o == null ? '<span class="hl muted">AI 正在写这一句…</span>' : (o ? '<span class="hl" contenteditable="true" data-email="' + esc(p.email) + '">' + esc(o) + '</span>' : '<span class="hl muted">（这家没写出开头，发送时这一句会去掉）</span>');
+            html = html.replace(/\{\s*(个性化开头|opener)\s*\}/gi, cell);
+        }
+        $('#pv-head').innerHTML = '收件人 TO：' + esc(p.name ? p.name + ' <' + p.email + '>' : p.email) +
+            ((p.cc && p.cc.length) ? '<br>抄送：' + p.cc.map((c) => esc(c.name ? c.name + ' <' + c.email + '>' : c.email)).join('，') : '') +
+            '<br>主题：' + esc(rep(subj) || '—') + (useDealer ? '<br><span class="tag tag-ok">老客户版</span>' : '') + (useB ? '<br><span class="tag tag-none">B 版</span>' : '') +
+            (['pending', 'scheduled', 'ab_hold'].includes(p.status) ? '' : '<br><span class="tag tag-muted">这封已经发出，改了也不会变</span>');
+        $('#pv-body').innerHTML = sanitizeHTML(html);
+        const ed = $('#pv-body .hl[contenteditable]');
+        if (ed) ed.addEventListener('blur', async () => {
+            const t = ed.innerText.trim();
+            if (!t || t === openers[p.email]) return;
+            openers[p.email] = t;
+            try { await api.post('/api/ai/opener', { email: p.email, store: p.store, country: p.country, text: t }); toast('这家的开头已改，发送时用你改的'); } catch (e) { toast(e.message, true); }
+        });
+    }
+    // 先翻到第一个还没发的人。
+    pvIndex = Math.max(0, people.findIndex((p) => ['pending', 'scheduled', 'ab_hold'].includes(p.status)));
+    $('#pv-prev').addEventListener('click', () => { if (!people.length) return; pvIndex = (pvIndex + people.length - 1) % people.length; renderPreview(); });
+    $('#pv-next').addEventListener('click', () => { if (!people.length) return; pvIndex = (pvIndex + 1) % people.length; renderPreview(); });
+    renderPreview();
+
+    const testTo = $('#test-to');
+    testTo.value = localStorage.getItem('et-test-to') || '';
+    $('#test-send').addEventListener('click', async function () {
+        const to = testTo.value.trim();
+        if (!to) { toast('填一个你能收信的邮箱', true); testTo.focus(); return; }
+        localStorage.setItem('et-test-to', to);
+        const p = people[pvIndex];
+        const useB = p && p.variant === 'B' && quillB, useDealer = p && !useB && p.dealer && dealerOn();
+        const subject = useB && $('#subject_b').value.trim() ? $('#subject_b').value : useDealer && $('#subject_dealer').value.trim() ? $('#subject_dealer').value : $('#subject').value;
+        const html = useB ? quillB.root.innerHTML : useDealer ? quillD.root.innerHTML : quill.root.innerHTML;
+        busy(this, true, '发送中');
+        try { const d = await api.post('/api/campaigns/test-send', { to, sample: p ? p.email : '', subject, html, attachments: AttachBox.ids($('.att-box')) }); toast(d.message); }
+        catch (e) { toast(e.message, true); }
+        busy(this, false);
+    });
+
+    // ---------- 保存 ----------
+    $('#campaign-form').addEventListener('submit', (e) => {
+        let err = '';
+        if (!$('#name').value.trim()) err = '给这一轮起个名字';
+        else if (!$('#subject').value.trim()) err = '写一下主题';
+        else if (!quill.getText().replace(/\{[^}]*\}|Hi|,/g, '').trim()) err = '写一下正文';
+        else if (abOn() && (!$('#subject_b').value.trim() || !quillB || !quillB.getText().trim())) err = '写一下 B 版的主题和正文';
+        else if (abOn() && dealerOn()) err = '老客户版和 A/B 测试不能一起用，先清空老客户版正文';
+        if (err) { e.preventDefault(); toast(err, true); return; }
+        $('#html_body').value = quill.root.innerHTML;
+        $('#html_body_b').value = abOn() && quillB ? quillB.root.innerHTML : '';
+        $('#html_body_dealer').value = dealerOn() ? quillD.root.innerHTML : '';
+        busy($('#save-btn'), true, '保存中');
+    });
+})();
+</script>
+</body>
+</html>
