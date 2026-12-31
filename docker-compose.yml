@@ -1,14 +1,15 @@
 services:
   clanreach:
-    # 默认直接拉取预构建的双架构镜像（amd64、arm64）。要从源码构建，取消下一行注释，启动时加 --build。
-    # build: .
     image: ghcr.io/shiikos/clanreach:latest
     container_name: clanreach
     restart: unless-stopped
     ports:
       # 只让本机访问，外网访问要经过带 HTTPS 的反向代理。
       - "127.0.0.1:8080:8080"
-    env_file: .env
+    # .env 可以不建，需要改环境变量时再加。
+    env_file:
+      - path: .env
+        required: false
     environment:
       BIND_HOST: 0.0.0.0
       PORT: "8080"

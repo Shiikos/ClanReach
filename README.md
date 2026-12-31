@@ -102,26 +102,50 @@ TEST_REDIRECT_ALL_MAIL_TO=me@example.com
 
 ## 快速开始
 
+直接使用预构建镜像 `ghcr.io/shiikos/clanreach:latest`（支持 `linux/amd64`、`linux/arm64`），无需克隆源码，默认零配置即可启动。
+
 ### Docker Compose（推荐）
 
+新建目录，保存以下 `docker-compose.yml`：
+
+```yaml
+services:
+  clanreach:
+    image: ghcr.io/shiikos/clanreach:latest
+    container_name: clanreach
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:8080:8080
+    environment:
+      DATABASE_PATH: /app/data/data.db
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+```
+
+启动：
+
 ```bash
-cp .env.example .env
 docker compose up -d
 ```
 
-默认直接拉取预构建的 `ghcr.io/shiikos/clanreach:latest`，支持 `linux/amd64` 与 `linux/arm64`。后续升级运行 `docker compose pull && docker compose up -d`。如需从源码自行构建，取消 `docker-compose.yml` 中 `build: .` 的注释，再运行 `docker compose up -d --build`。
+打开 `http://localhost:8080` 注册。**第一个注册的人就是管理员**，注册完成入口即关闭——请先完成注册，再开放外网访问。
 
-打开 `http://localhost:8080` 注册。**第一个注册的人就是管理员**，注册完入口即关闭——**请先完成注册，再开放外网访问。**
+登录后在「我的邮箱」填收发信、在「设置」填 AI 密钥就能试跑。
 
-### 本地 Go 运行
+- **升级镜像**：`docker compose pull && docker compose up -d`
+- **公网部署与环境变量**：见 [部署指南](docs/deployment.md)（`deploy/` 自带 Nginx 与 Caddy 示例）。
 
-安装 Go 1.26，同样先复制 `.env.example` 为 `.env`，在仓库根目录执行：
+### 一条命令直接试跑
 
 ```bash
-go run .
+docker run -d --name clanreach --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -e DATABASE_PATH=/app/data/data.db \
+  -v ./data:/app/data \
+  -v ./uploads:/app/uploads \
+  ghcr.io/shiikos/clanreach:latest
 ```
-
-登录后按页面引导完成两件事就能试跑：在「我的邮箱」配置收发信，在「设置」里填入 AI 密钥。准备放到公网正式群发前，请按 [部署指南](docs/deployment.md) 配好 HTTPS 域名、反向代理和寄件地址（`deploy/` 目录自带 Nginx 与 Caddy 现成配置）。
 
 ## 文档导航
 
@@ -138,12 +162,17 @@ go run .
 
 ## 开发与测试
 
+需要 Go 1.26。克隆仓库后，在根目录执行：
+
 ```bash
+go run .
 go vet ./...
 go test ./...
 ```
 
-自动化测试全部在本地隔离运行，不会连接真实的邮箱、AI 或电话接口。
+`go run .` 在本地启动程序。自动化测试全部在本地隔离运行，不会连接真实的邮箱、AI 或电话接口。
+
+改了代码要自己打包镜像，见 [从源码构建](docs/deployment.md#从源码构建)。
 
 ## 使用须知与许可证
 

@@ -4,26 +4,29 @@
 
 ## 安装
 
-### 用 Docker
+默认直接用预构建镜像 `ghcr.io/shiikos/clanreach:latest`，支持 `linux/amd64` 与 `linux/arm64`，不用克隆源码，不建 `.env` 也能启动。
+
+新建一个目录，把 [README 快速开始](../README.md#快速开始)里的 `docker-compose.yml` 或仓库自带的 [`docker-compose.yml`](../docker-compose.yml) 存进去，然后运行：
 
 ```bash
-cp .env.example .env
 docker compose up -d
 ```
 
-默认直接拉取预构建的 `ghcr.io/shiikos/clanreach:latest`，支持 `linux/amd64` 与 `linux/arm64`。要从源码构建，取消 `docker-compose.yml` 中 `build: .` 的注释，启动时加 `--build`。
+默认只监听本机的 `127.0.0.1:8080`，外网访问要经过反向代理。数据存在同目录的 `data/` 和 `uploads/`。
 
-默认只监听本机的 `127.0.0.1:8080`，外网访问要经过反向代理。数据存在仓库目录下的 `data/` 和 `uploads/`。
+### 调整环境变量
 
-改了 `.env` 后，运行 `docker compose up -d` 才会生效。
+需要改 `BOOTSTRAP_TOKEN`、`TRUSTED_PROXIES`、`TEST_REDIRECT_ALL_MAIL_TO` 等变量时，在 `docker-compose.yml` 同目录新建 `.env`，只写要改的项，再运行 `docker compose up -d` 生效。全部变量见[环境变量](#环境变量)。
 
-### 不用 Docker
+仓库自带的 `docker-compose.yml` 已经会读取 `.env`。用 README 里精简版的，先在 `clanreach` 服务下加上这几行，否则 `.env` 不会传进容器：
 
-装好 Go 1.26，复制并填好 `.env`，在仓库根目录运行 `go run .`。
+```yaml
+    env_file:
+      - path: .env
+        required: false
+```
 
-- 程序运行时要读 `web/` 里的模板和静态文件。自己编译后换地方运行，要把 `web/` 一起带上，并在它的上级目录启动。
-- 数据库默认是当前目录的 `data.db`，主密钥、附件和备份都放在它旁边。
-- 默认监听所有网卡。只想让本机访问，在 `.env` 里加 `BIND_HOST=127.0.0.1`。
+这种写法需要 Docker Compose 2.24 或更新的版本。
 
 ### 注册管理员
 
@@ -55,6 +58,8 @@ AI 助手要从外网连 MCP 接口时，`/mcp` 也要放行。它用自己的�
 ### Caddy
 
 没有现成的反向代理时，可以用附带的 Caddy，它会自动申请证书。
+
+没有克隆仓库的，先把仓库自带的 `docker-compose.yml`、`deploy/Caddyfile` 和 `deploy/docker-compose.caddy.yml` 按原来的目录结构下载下来。
 
 1. 让域名指向这台服务器，放行 80 和 443 端口。
 2. 把 [`deploy/Caddyfile`](../deploy/Caddyfile) 里的 `crm.example.com` 换成你的域名。
@@ -123,3 +128,28 @@ TEST_REDIRECT_ALL_MAIL_TO=me@example.com
 | `TEST_REDIRECT_ALL_MAIL_TO` | 空 | 打开试用模式，所有外发邮件只投递到这个地址 |
 
 `HIDECK_*` 见[网页电话](integrations.md#网页电话hideck)。
+
+## 从源码构建
+
+只有自己改代码时才需要，平时部署用上面的预构建镜像即可。
+
+### 自己打包镜像
+
+克隆仓库，在根目录新建 `docker-compose.override.yml`：
+
+```yaml
+services:
+  clanreach:
+    build: .
+    image: clanreach:local
+```
+
+然后运行 `docker compose up -d --build`。以后每次改完代码，再运行一次这条命令。
+
+### 不用 Docker
+
+装好 Go 1.26，在仓库根目录运行 `go run .`。要改环境变量，同样在根目录建 `.env`。
+
+- 程序运行时要读 `web/` 里的模板和静态文件。自己编译后换地方运行，要把 `web/` 一起带上，并在它的上级目录启动。
+- 数据库默认是当前目录的 `data.db`，主密钥、附件和备份都放在它旁边。
+- 默认监听所有网卡。只想让本机访问，在 `.env` 里加 `BIND_HOST=127.0.0.1`。
