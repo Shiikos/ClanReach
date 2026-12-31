@@ -1,0 +1,55 @@
+{{template "head" "使用说明"}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "guide" $}}
+    <main class="main">
+        <div class="page page-narrow">
+            <div class="page-head"><div><h1>使用说明</h1><div class="small muted" style="margin-top:4px">一轮开发信从开始到收到回信，大概就是下面这几步。</div></div>
+                <a class="btn btn-outline btn-md" href="/welcome">重新走一遍设置引导</a></div>
+
+            <ol class="guide-steps">
+                <li class="card">
+                    <h2>1. 发一轮</h2>
+                    <p>首页点「发新一轮」。先起个名字、选由头（展会、新品、节日），再选发给谁：可以从客户里勾，也可以上传 Excel / CSV 或直接粘贴邮箱。系统会自动认出邮箱和名字列，没有表头时会请你确认一下。</p>
+                    <p>写信时可以让 AI 起草，也可以选「AI 逐个写」让每家收到不一样的信。右边能逐家预览：有名字写 Hi 名字，没有名字写 Hi there，再加一句按店名和城市写的开头。</p>
+                </li>
+                <li class="card">
+                    <h2>2. 看结果</h2>
+                    <p>首页显示这一轮做到哪一步、下一步做什么。点「查看这一轮的详情」能看谁回了、谁没送到。发不出去的信有红色提示，可以一键重发。</p>
+                    <p>打开率只作参考（很多邮箱会自动预览），看回复家数最准。</p>
+                </li>
+                <li class="card">
+                    <h2>3. 处理回信</h2>
+                    <p>「回信」页每 5 分钟读一次邮箱，AI 会自动分类：有兴趣、要价格/样品、以后再说、不感兴趣。外出自动回复和退订系统自己处理。分类不对可以点「AI：…」改。</p>
+                    <p>客户说以后再说时，点「设提醒」选个日期，到期会出现在首页的「今天要做」。要同事接手的，点「转给销售」，销售邮箱在<a href="/settings#sales" data-admin>设置</a>里填。</p>
+                    <p>点「AI 起草」写回复，改好再发。</p>
+                </li>
+                <li class="card">
+                    <h2>4. 自动跟进</h2>
+                    <p>每一轮可以开最多两次自动跟进（默认 7 天后发给没回复的）。在这一轮的详情里「自动跟进」页签设置，对方回复了就不会再发。</p>
+                </li>
+                <li class="card">
+                    <h2>5. 客户和统计</h2>
+                    <p>「客户」页可以搜店名、邮箱、电话、网站，点一家看详情、改意向、单独写信。「统计」页上面那块可以直接存成图片发给老板。</p>
+                </li>
+            </ol>
+
+            <section class="card stack-sm">
+                <h2 style="font-size:17px">常见问题</h2>
+                <details class="fold"><summary>信发不出去怎么办？</summary><p class="small" style="margin-top:8px">先到「我的邮箱」点「发一封测试信给自己」。Microsoft 365 要管理员开启 SMTP AUTH；Gmail 要用应用专用密码。</p></details>
+                <details class="fold"><summary>为什么有些店显示「—」意向？</summary><p class="small" style="margin-top:8px">还没给这家发过信、也没分析过，就先不给意向。点店名后「重新分析」，或者手动改意向。</p></details>
+                <details class="fold"><summary>不想再给某家发信？</summary><p class="small" style="margin-top:8px">在客户详情最下面点「不再给这家发」。对方点了信里的退订链接，也会自动加进不再发的名单。</p></details>
+                <details class="fold"><summary>打开记录和系统日志在哪？</summary><p class="small" style="margin-top:8px">在「设置 › 公网地址和发送速度」里点「打开日志」。</p></details>
+            </section>
+        </div>
+    </main>
+</div>
+<style>
+.guide-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.guide-steps h2 { font-size: 17px; margin-bottom: 8px; }
+.guide-steps p { line-height: 1.75; margin: 0 0 8px; }
+.guide-steps p:last-child { margin-bottom: 0; }
+</style>
+{{template "foot"}}
+</body>
+</html>

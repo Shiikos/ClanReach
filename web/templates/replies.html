@@ -1,0 +1,171 @@
+{{template "head" "回信"}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "replies" $}}
+    <main class="main">
+        <div class="page page-wide">
+            <div class="page-head">
+                <div>
+                    <h1>回信</h1>
+                    <div class="small muted" style="margin-top:4px">每 5 分钟从邮箱读一次。外出自动回复和退订会自动处理，放在「系统已处理」。</div>
+                </div>
+                <form method="GET" action="/replies" role="search">
+                    <input type="hidden" name="f" value="all">
+                    <input class="input input-sm" name="q" value="{{.Query}}" placeholder="搜店名或邮箱" aria-label="搜索回信" style="width:220px">
+                </form>
+            </div>
+            {{if not .ReadOn}}<div class="alert alert-warn">还没连上读信的邮箱，读不到回信。到<a href="/mailbox">我的邮箱</a>填好。</div>{{end}}
+            {{if .Sent}}<div class="alert alert-success">回复已发出。</div>{{end}}
+            {{if .Added}}<div class="alert alert-success">已加为这家店的联系人。</div>{{end}}
+            {{if .SendError}}<div class="alert alert-danger">{{.SendError}}</div>{{end}}
+
+            <div class="tabs-line" role="tablist" aria-label="按分类看">
+                {{range .Tabs}}<a role="tab" aria-selected="{{if .Active}}true{{else}}false{{end}}" class="{{if .Active}}is-on{{end}}" href="/replies?f={{.Key}}{{if $.Query}}&q={{urlquery $.Query}}{{end}}">{{.Label}}{{if and .Count (ne .Key "all")}} {{.Count}}{{end}}</a>{{end}}
+            </div>
+
+            {{if .ShowPossible}}
+            <p class="small muted" style="margin:0">这些信的公司域名和你发过信的客户一样，但不是接着你的信回的，系统拿不准。确认是客户回信后，会停掉自动跟进；不是的话，存下的内容会清空。</p>
+            {{range .Possible}}
+            <section class="card stack-sm maybe-card" aria-label="{{.ContactEmail}} 的来信">
+                <div>
+                    <h2 style="font-size:17px;overflow-wrap:anywhere">{{if .Subject}}{{.Subject}}{{else}}（没有主题）{{end}}</h2>
+                    <div class="small muted" style="overflow-wrap:anywhere">{{if .FromName}}{{.FromName}} · {{end}}{{.ContactEmail}} · {{shortTime .ReceivedAt}} 收到</div>
+                    <div class="small" style="margin-top:4px;overflow-wrap:anywhere">像是{{if .StoreName}}「<a href="/customers/{{.AccountID}}">{{.StoreName}}</a>」{{else}} {{.AsEmail}} 那家店{{end}}的人{{if .CampaignName}}，你在「{{.CampaignName}}」里给 {{.AsEmail}} 发过信{{end}}</div>
+                </div>
+                <div class="reply-body" style="max-height:260px;overflow:auto">{{if .Body}}{{.Body}}{{else}}（没有读到正文，可以到邮箱里看）{{end}}</div>
+                {{template "attach-list" (index $.PossibleFiles .ID)}}
+                <div class="row" style="gap:8px;flex-wrap:wrap">
+                    <form method="POST" action="/possible-replies/{{.ID}}/confirm"><button type="submit" class="btn btn-primary btn-md">是客户回信</button></form>
+                    <form method="POST" action="/possible-replies/{{.ID}}/dismiss"><button type="submit" class="btn btn-ghost btn-md">不是</button></form>
+                </div>
+            </section>
+            {{else}}
+            <div class="card empty small">没有要确认的信。</div>
+            {{end}}
+            {{else}}
+            {{if .Maybe}}<div class="alert alert-info"><span class="grow">有 {{.Maybe}} 封信可能是客户回信，等你确认。</span><a href="/replies?f=maybe">去看看</a></div>{{end}}
+            <div class="split replies-split">
+                <div class="card card-flush split-main reply-list-wrap" style="flex:0 1 380px;max-width:420px">
+                    <ul class="reply-list">
+                        {{range .Replies}}
+                        <li><a class="reply-it{{if eq .ID $.SelectedID}} is-on{{end}}{{if not .IsRead}} is-unread{{end}}" href="/replies/{{.ID}}?f={{$.Tab}}{{if $.Query}}&q={{urlquery $.Query}}{{end}}">
+                            <span class="row between" style="flex-wrap:nowrap;gap:8px"><span class="ellipsis" style="font-weight:{{if .IsRead}}500{{else}}600{{end}}">{{if .StoreName}}{{.StoreName}}{{else if .FromName}}{{.FromName}}{{else}}{{.ContactEmail}}{{end}}</span><span class="tiny muted nowrap">{{relTime .ReceivedAt}}</span></span>
+                            <span class="tiny muted ellipsis">{{if .Country}}{{.Country}} · {{end}}{{if .CampaignName}}{{.CampaignName}}{{else}}不在哪一轮里{{end}}</span>
+                            <span class="small ellipsis" style="color:var(--text)">{{snippet .Body 90}}</span>
+                            {{if or .AnsweredAt .ForwardedAt .AsEmail .InJunk}}<span class="row" style="gap:6px;flex-wrap:wrap">{{if .AnsweredAt}}<span class="tag tag-ok">已回复</span>{{end}}{{if .ForwardedAt}}<span class="tag tag-sales">已转销售</span>{{end}}{{if .AsEmail}}<span class="tag tag-warn">用另一个邮箱回的</span>{{end}}{{if .InJunk}}<span class="tag tag-muted">在垃圾箱里找到的</span>{{end}}</span>{{end}}
+                        </a></li>
+                        {{else}}
+                        <li class="empty small">{{if .Query}}没有找到「{{.Query}}」。{{else}}这里没有回信。{{end}}</li>
+                        {{end}}
+                    </ul>
+                </div>
+
+                <section class="card split-side reply-detail{{if not .Selected}} is-empty{{end}}" aria-label="这封回信">
+                {{with .Selected}}
+                    <div class="row between" style="align-items:flex-start">
+                        <div style="min-width:0">
+                            <h2 style="font-size:20px;overflow-wrap:anywhere">{{if .StoreName}}{{.StoreName}}{{else if .FromName}}{{.FromName}}{{else}}{{.ContactEmail}}{{end}}</h2>
+                            <div class="small muted" style="margin-top:2px;overflow-wrap:anywhere">{{.ContactEmail}}{{if .Country}} · {{.Country}}{{end}}{{if .Website}} · <a href="{{formatURL .Website}}" target="_blank" rel="noopener">网站</a>{{end}}{{if .AccountID}} · <a href="/customers/{{.AccountID}}">客户详情</a>{{end}}</div>
+                            <div class="tiny muted" style="margin-top:2px">{{shortTime .ReceivedAt}} 收到{{if .CampaignName}} · 来自「<a href="/campaigns/{{.CampaignID}}">{{.CampaignName}}</a>」{{end}}</div>
+                        </div>
+                        <form method="POST" action="/replies/{{.ID}}/category" class="menu-wrap">
+                            <button type="button" class="btn btn-soft btn-sm js-menu" aria-haspopup="true" aria-label="改分类">AI：{{$.CategoryLabel}} ▾</button>
+                            <div class="menu" hidden role="menu">
+                                {{range $.Categories}}<button type="submit" name="category" value="{{.Value}}" role="menuitem">{{.Label}}</button>{{end}}
+                            </div>
+                        </form>
+                    </div>
+                    {{if .AsEmail}}
+                    <div class="alert alert-warn"><span class="grow" style="overflow-wrap:anywhere"><b>用另一个邮箱回的。</b>你的信发给 {{.AsEmail}}，这封是 {{.ContactEmail}} 回的。下面的回复会发给 {{.ContactEmail}}。</span>
+                        {{if $.CanAdd}}<form method="POST" action="/replies/{{.ID}}/add-contact"><button type="submit" class="btn btn-soft btn-sm">加为这家店的联系人</button></form>{{end}}</div>
+                    {{end}}
+                    {{if .InJunk}}<div class="alert alert-muted">在垃圾箱里找到的。信还在你邮箱的垃圾箱里，系统没有移动它；点链接前先确认是客户本人。</div>{{end}}
+                    <div class="reply-body">{{if .Body}}{{.Body}}{{else}}（没有读到正文，可以到邮箱里看）{{end}}</div>
+                    {{if $.Files}}<div class="stack-sm"><div class="small muted">附件（对方发来的，打开前先确认是不是认识的人）</div>{{template "attach-list" $.Files}}</div>{{end}}
+                    {{if $.Original}}
+                    <details class="fold">
+                        <summary class="small">你发出的原信{{if $.OriginalAt}}（{{monthDayCN $.OriginalAt}}）{{end}}</summary>
+                        <iframe class="orig-frame" sandbox="allow-same-origin" srcdoc="{{$.Original}}" title="你发出的原信"></iframe>
+                    </details>
+                    {{end}}
+                    {{range $.Answers}}
+                    <div class="soft-box small"><div class="tiny muted" style="margin-bottom:4px">你的回复 · {{shortTime .SentAt}}</div><div style="white-space:pre-wrap">{{.Body}}</div>{{template "attach-list" .Attachments}}</div>
+                    {{end}}
+
+                    {{if .AccountID}}<div class="stack-sm" id="reply-reminders" data-reminder-box>
+                        {{if and $.ReminderHint (not $.Reminders)}}{{with $.ReminderHint}}<div class="tint-box row between" style="gap:12px">
+                            <div style="min-width:0;flex:1 1 220px"><div style="font-weight:500">对方说以后再说，设个提醒吧</div><div class="small muted" style="overflow-wrap:anywhere">{{if .Words}}信里写了「{{.Words}}」，先填 {{.Day}}，你核对后再保存。{{else}}信里没写明确的日期，你来选。{{end}}</div></div>
+                            <button type="button" class="btn btn-primary btn-sm" data-rem-new="{{$.Selected.AccountID}}" data-store="{{$.ReminderStore}}" data-date="{{.Date}}" data-note="{{.Note}}"{{if .Words}} data-hint="日期是按信里的「{{.Words}}」填的，请核对。"{{end}}>设提醒</button>
+                        </div>{{end}}{{else}}<div class="row between"><strong class="small" style="font-weight:500">提醒</strong><button type="button" class="btn-link small" data-rem-new="{{.AccountID}}" data-store="{{$.ReminderStore}}">＋ 设提醒</button></div>
+                        {{if $.Reminders}}{{template "reminder_items" $.Reminders}}{{end}}{{end}}
+                    </div>{{end}}
+
+                    {{template "forward_box" $}}
+
+                    <form method="POST" action="/replies/{{.ID}}/send" id="reply-form" class="stack-sm">
+                        <input type="hidden" name="subject" value="{{$.ReplySubject}}">
+                        <div class="row between"><label for="reply-body" class="strong" style="font-weight:500">回复{{if .AnsweredAt}}（再回一封）{{end}}</label>
+                            <button type="button" class="btn btn-link btn-sm" id="ai-draft" data-id="{{.ID}}">AI 起草</button></div>
+                        {{if $.ReplyCC}}<input type="hidden" name="reply_all" value="0">
+                        <label class="check small"><input type="checkbox" name="reply_all" value="1"{{if not $.ReplyOnlyOne}} checked{{end}}> 回复全部：同时抄送 {{range $i, $e := $.ReplyCC}}{{if $i}}、{{end}}{{$e}}{{end}}</label>{{end}}
+                        <textarea class="textarea" id="reply-body" name="body" rows="7" required placeholder="直接写，空一行分段。也可以点「AI 起草」，改好再发。"{{if $.SendError}} autofocus{{end}}>{{$.ReplyBody}}</textarea>
+                        {{template "attach-box" $.Attachments}}
+                        <div class="row" style="gap:8px">
+                            <button type="submit" class="btn btn-primary btn-md">发送回复</button>
+                            <span class="spacer"></span>
+                            <button type="submit" formaction="/replies/{{.ID}}/category" formnovalidate name="category" value="not_interested" class="btn btn-ghost btn-sm">不感兴趣</button>
+                            <button type="submit" formaction="/replies/{{.ID}}/category" formnovalidate name="category" value="unsubscribe" class="btn btn-ghost btn-sm danger-text" data-confirm="标为退订后，这个邮箱以后不会再收到任何信。确定？">要求退订</button>
+                        </div>
+                    </form>
+                {{else}}
+                    <div class="empty small">从左边点一封回信来看。</div>
+                {{end}}
+                </section>
+            </div>
+            {{end}}
+        </div>
+    </main>
+</div>
+<style>
+.replies-split { align-items: flex-start; }
+.reply-list { list-style: none; margin: 0; padding: 6px; max-height: calc(100vh - 230px); overflow: auto; }
+.reply-it { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 10px; color: inherit; min-width: 0; }
+.reply-it:hover { background: var(--bg); }
+.reply-it.is-on { background: rgba(168, 216, 185, .28); }
+.reply-it.is-unread { box-shadow: inset 3px 0 0 var(--primary); }
+@media (max-width: 1100px) { .reply-detail.is-empty { display: none !important; } }
+.reply-detail { flex: 2 1 480px !important; max-width: none !important; display: flex; flex-direction: column; gap: 16px; }
+.reply-body { white-space: pre-wrap; line-height: 1.75; font-size: 15px; color: var(--heading); padding: 14px 16px; background: var(--bg); border-radius: 10px; overflow-wrap: anywhere; }
+.orig-frame { width: 100%; height: 320px; border: 1px solid var(--border); border-radius: 8px; background: #fff; margin-top: 8px; }
+@media (max-width: 900px) { .reply-list-wrap { max-width: none !important; } .reply-list { max-height: 360px; } }
+</style>
+{{template "foot"}}
+<script src="{{asset "/static/attachments.js"}}"></script>
+{{template "reminder_dialog" .ReminderForm}}
+<script src="{{asset "/static/forward.js"}}"></script>
+<script>
+// 带附件时要传一会儿，别点两次发两封。
+const replyForm = document.getElementById('reply-form');
+if (replyForm) replyForm.addEventListener('submit', (e) => {
+    if (replyForm.dataset.sent) { e.preventDefault(); return; }
+    replyForm.dataset.sent = '1';
+    if (e.submitter && !e.submitter.name) setTimeout(() => busy(e.submitter, true, '发送中'));
+});
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.js-menu');
+    document.querySelectorAll('.menu').forEach((m) => { if (!btn || m !== btn.nextElementSibling) m.hidden = true; });
+    if (btn) { const m = btn.nextElementSibling; m.hidden = !m.hidden; }
+});
+const draftBtn = document.getElementById('ai-draft');
+if (draftBtn) draftBtn.addEventListener('click', async () => {
+    const ta = document.getElementById('reply-body');
+    busy(draftBtn, true, 'AI 在写');
+    try { const d = await api.post('/api/replies/' + draftBtn.dataset.id + '/draft', {}); ta.value = d.body; ta.focus(); }
+    catch (e) { toast(e.message, true); }
+    busy(draftBtn, false);
+});
+if (window.innerWidth < 900 && location.pathname.match(/\/replies\/\d+/)) document.querySelector('.reply-detail').scrollIntoView();
+</script>
+</body>
+</html>

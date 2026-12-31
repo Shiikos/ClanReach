@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} - {{appName}}</title>
+    <link rel="stylesheet" href="{{asset "/static/style.css"}}">
+    <style>
+        .reason-tag {
+            display: inline-flex;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #ECFDF5;
+            color: var(--primary-color);
+            margin-right: 6px;
+        }
+        .dup-accounts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .dup-account-box {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-size: 13px;
+            background: #FAFAFA;
+        }
+        .dup-account-box h4 { margin: 0 0 8px; font-size: 14px; }
+        .dup-account-box .meta { color: var(--text-secondary); margin-bottom: 4px; word-break: break-word; }
+        .dup-contacts { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-color); }
+        .dup-contacts li { margin-bottom: 4px; }
+        .merge-panel {
+            display: none;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-color);
+        }
+        .merge-panel.open { display: block; }
+        .field-pick-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+        .field-pick-table th, .field-pick-table td { padding: 8px 10px; border-bottom: 1px solid var(--border-color); text-align: left; vertical-align: middle; }
+        .field-pick-table .empty-val { color: var(--text-secondary); font-style: italic; }
+        .contact-merge-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+        .contact-merge-table th, .contact-merge-table td { padding: 8px 10px; border-bottom: 1px solid var(--border-color); text-align: left; }
+        .skip-note { color: #92400E; font-size: 12px; }
+        .group-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+        .loading-box { padding: 40px; text-align: center; color: var(--text-secondary); }
+        .summary-bar { font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        {{template "sidebar" nav "settings" $}}
+
+        <main class="main-content">
+            <div class="page-header" style="margin-bottom: 24px;">
+                <div class="page-title">
+                    <a href="/settings" style="font-size: 13px; color: var(--primary-color); text-decoration: none;">&larr; 返回系统设置</a>
+                    <h1 style="margin-top: 8px;">相似客户查找与合并</h1>
+                    <p class="subtitle">扫描可能重复的店铺记录，确认后合并为一条客户数据</p>
+                </div>
+            </div>
+
+            <div id="summary-bar" class="summary-bar" style="display:none;"></div>
+            <div id="loading" class="loading-box">正在扫描客户库…</div>
+            <div id="empty-state" class="card" style="display:none; padding: 32px; text-align: center;">
+                <p style="margin: 0; color: var(--text-secondary);">未发现相似客户，当前数据没有需要合并的重复店铺。</p>
+            </div>
+            <div id="groups-list"></div>
+        </main>
+    </div>
+
+    <script>
+    const REASON_LABELS = {
+        email: '邮箱相同',
+        domain: '域名相同',
+        name: '姓名相同',
+        address: '地址相同'
+    };
+    const FIELD_DEFS = [
+        { key: 'display_name', label: '店名' },
+        { key: 'website', label: '官网' },
+        { key: 'phone', label: '电话' },
+        { key: 'address', label: '地址' },
+        { key: 'state', label: '州/省' },
+        { key: 'zip_code', label: '邮编' },
+        { key: 'country', label: '国家' }
+    ];
+
+    let allGroups = [];
+    const skippedGroups = new Set();
+
+    function esc(s) {
+        if (!s) return '';
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function displayVal(v) {
+        const t = (v || '').trim();
+        return t ? esc(t) : '<span class="empty-val">（空）</span>';
+    }
+
+    function defaultIntoID(accounts) {
+        let best = accounts[0];
+        let bestScore = -1;
+        for (const a of accounts) {
+            let score = (a.contacts || []).length * 10;
+            for (const f of FIELD_DEFS) {
+                if ((a[f.key] || '').trim()) score++;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = a;
+            }
+        }
+        return best.id;
+    }
+
+    function intoEmails(accounts, intoID) {
+        const acc = accounts.find(a => a.id === intoID);
+        const set = new Set();
+        if (!acc) return set;
+        for (const c of acc.contacts || []) {
+            set.add((c.email || '').toLowerCase().trim());
+        }
+        return set;
+    }
+
+    function renderGroups() {
+        const list = document.getElementById('groups-list');
+        list.innerHTML = '';
+        const visible = allGroups.filter(g => !skippedGroups.has(g.group_id));
+        if (visible.length === 0) {
+            document.getElementById('empty-state').style.display = 'block';
+            return;
+        }
+        document.getElementById('empty-state').style.display = 'none';
+        for (const group of visible) {
+            list.appendChild(buildGroupCard(group));
+        }
+    }
+
+    function buildGroupCard(group) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.marginBottom = '16px';
+        card.dataset.groupId = group.group_id;
+
+        const reasons = (group.reasons || []).map(r =>
+            `<span class="reason-tag">${REASON_LABELS[r] || r}</span>`
+        ).join('');
+
+        let accountsHTML = '';
+        for (const a of group.accounts) {
+            const contacts = (a.contacts || []).map(c =>
+                `<li>${esc(c.email)}${c.manager_name ? ' · ' + esc(c.manager_name) : ''}</li>`
+            ).join('') || '<li class="empty-val">无联系人</li>';
+            accountsHTML += `
+                <div class="dup-account-box">
+                    <h4>#${a.id} ${a.display_name ? esc(a.display_name) : '未命名店铺'}</h4>
+                    <div class="meta">${a.website ? esc(a.website) : '无官网'}</div>
+                    <div class="meta">${a.address ? esc(a.address) : '无地址'}</div>
+                    <ul class="dup-contacts">${contacts}</ul>
+                </div>`;
+        }
+
+        card.innerHTML = `
+            <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+                <span>相似分组 ${esc(group.group_id)}</span>
+                <span>${reasons}</span>
+            </div>
+            <div style="padding: 16px 20px 20px;">
+                <div class="dup-accounts-grid">${accountsHTML}</div>
+                <div class="group-actions">
+                    <button type="button" class="btn btn-primary btn-sm merge-open-btn">合并为一</button>
+                    <button type="button" class="btn btn-secondary btn-sm skip-btn">跳过</button>
+                    <a href="/customers/${group.accounts[0].id}" class="btn btn-secondary btn-sm" target="_blank">查看店铺</a>
+                </div>
+                <div class="merge-panel"></div>
+            </div>`;
+
+        card.querySelector('.skip-btn').addEventListener('click', () => {
+            skippedGroups.add(group.group_id);
+            renderGroups();
+        });
+        card.querySelector('.merge-open-btn').addEventListener('click', () => {
+            openMergePanel(card, group);
+        });
+        return card;
+    }
+
+    function openMergePanel(card, group) {
+        const panel = card.querySelector('.merge-panel');
+        const isOpen = panel.classList.contains('open');
+        document.querySelectorAll('.merge-panel.open').forEach(p => p.classList.remove('open'));
+        if (isOpen) return;
+
+        const intoID = defaultIntoID(group.accounts);
+        const fromIDs = group.accounts.map(a => a.id).filter(id => id !== intoID);
+
+        let intoSelect = '<div class="form-group"><label>保留目标店铺</label><select class="form-control into-select" style="max-width:320px;">';
+        for (const a of group.accounts) {
+            intoSelect += `<option value="${a.id}" ${a.id === intoID ? 'selected' : ''}>#${a.id} ${esc(a.display_name || '未命名店铺')}</option>`;
+        }
+        intoSelect += '</select></div>';
+
+        panel.innerHTML = intoSelect + '<div class="merge-fields"></div><div class="merge-contacts"></div>' +
+            '<div class="group-actions" style="margin-top:16px;">' +
+            '<button type="button" class="btn btn-primary confirm-merge-btn">确认合并</button>' +
+            '<button type="button" class="btn btn-secondary cancel-merge-btn">取消</button></div>';
+
+        const intoSel = panel.querySelector('.into-select');
+        const rerender = () => {
+            const into = parseInt(intoSel.value, 10);
+            renderFieldTable(panel, group, into);
+            renderContactTable(panel, group, into);
+        };
+        intoSel.addEventListener('change', rerender);
+        rerender();
+
+        panel.querySelector('.cancel-merge-btn').addEventListener('click', () => panel.classList.remove('open'));
+        panel.querySelector('.confirm-merge-btn').addEventListener('click', () => confirmMerge(card, group, panel));
+        panel.classList.add('open');
+    }
+
+    function renderFieldTable(panel, group, intoID) {
+        const box = panel.querySelector('.merge-fields');
+        let html = '<h4 style="margin:16px 0 8px;font-size:14px;">店铺信息保留</h4><table class="field-pick-table"><thead><tr><th>字段</th>';
+        for (const a of group.accounts) {
+            html += `<th>#${a.id}</th>`;
+        }
+        html += '</tr></thead><tbody>';
+        for (const f of FIELD_DEFS) {
+            html += `<tr><td>${f.label}</td>`;
+            let defaultSource = intoID;
+            let bestLen = -1;
+            for (const a of group.accounts) {
+                const len = (a[f.key] || '').trim().length;
+                if (len > bestLen) {
+                    bestLen = len;
+                    defaultSource = a.id;
+                }
+            }
+            for (const a of group.accounts) {
+                const checked = a.id === defaultSource ? 'checked' : '';
+                html += `<td><label><input type="radio" name="field_${f.key}_${group.group_id}" value="${a.id}" ${checked}> ${displayVal(a[f.key])}</label></td>`;
+            }
+            html += '</tr>';
+        }
+        html += '</tbody></table>';
+        box.innerHTML = html;
+    }
+
+    function renderContactTable(panel, group, intoID) {
+        const box = panel.querySelector('.merge-contacts');
+        const emails = intoEmails(group.accounts, intoID);
+        let html = '<h4 style="margin:16px 0 8px;font-size:14px;">联系人迁入</h4><table class="contact-merge-table"><thead><tr>' +
+            '<th style="width:40px;"></th><th>邮箱</th><th>姓名</th><th>所属店铺</th><th>说明</th></tr></thead><tbody>';
+        for (const a of group.accounts) {
+            for (const c of a.contacts || []) {
+                const emailKey = (c.email || '').toLowerCase().trim();
+                const onInto = a.id === intoID;
+                const duplicate = !onInto && emails.has(emailKey);
+                const checked = onInto || (!duplicate && !onInto);
+                const disabled = onInto || duplicate;
+                let note = onInto ? '已在目标店铺' : (duplicate ? '目标已有同邮箱，将跳过' : '');
+                html += `<tr>
+                    <td><input type="checkbox" class="contact-pick" data-id="${c.id}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}></td>
+                    <td>${esc(c.email)}</td>
+                    <td>${esc(c.manager_name || '-')}</td>
+                    <td>#${a.id}</td>
+                    <td class="skip-note">${note}</td>
+                </tr>`;
+            }
+        }
+        html += '</tbody></table>';
+        box.innerHTML = html;
+    }
+
+    async function confirmMerge(card, group, panel) {
+        const intoID = parseInt(panel.querySelector('.into-select').value, 10);
+        const fromIDs = group.accounts.map(a => a.id).filter(id => id !== intoID);
+        const fields = {};
+        for (const f of FIELD_DEFS) {
+            const picked = panel.querySelector(`input[name="field_${f.key}_${group.group_id}"]:checked`);
+            if (picked) fields[f.key] = parseInt(picked.value, 10);
+        }
+        const importContactIDs = [];
+        panel.querySelectorAll('.contact-pick:checked:not(:disabled)').forEach(cb => {
+            importContactIDs.push(parseInt(cb.dataset.id, 10));
+        });
+        for (const a of group.accounts) {
+            if (a.id === intoID) {
+                for (const c of a.contacts || []) importContactIDs.push(c.id);
+            }
+        }
+
+        const btn = panel.querySelector('.confirm-merge-btn');
+        btn.disabled = true;
+        btn.textContent = '合并中…';
+        try {
+            const resp = await fetch('/api/settings/merge-accounts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ into_id: intoID, from_ids: fromIDs, fields, import_contact_ids: importContactIDs })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.error || '合并失败');
+            allGroups = allGroups.filter(g => g.group_id !== group.group_id);
+            card.remove();
+            if (allGroups.filter(g => !skippedGroups.has(g.group_id)).length === 0) {
+                document.getElementById('empty-state').style.display = 'block';
+            }
+            alert('合并成功！目标店铺 #' + intoID);
+        } catch (e) {
+            alert(e.message || '合并失败');
+            btn.disabled = false;
+            btn.textContent = '确认合并';
+        }
+    }
+
+    async function loadGroups() {
+        try {
+            const resp = await fetch('/api/settings/duplicate-groups');
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.error || '扫描失败');
+            allGroups = data.groups || [];
+            document.getElementById('loading').style.display = 'none';
+            const bar = document.getElementById('summary-bar');
+            bar.style.display = 'block';
+            bar.textContent = `共扫描 ${data.total_accounts || 0} 个店铺，发现 ${data.duplicate_count || 0} 组相似记录`;
+            if (allGroups.length === 0) {
+                document.getElementById('empty-state').style.display = 'block';
+            } else {
+                renderGroups();
+            }
+        } catch (e) {
+            document.getElementById('loading').textContent = '扫描失败：' + (e.message || '未知错误');
+        }
+    }
+
+    loadGroups();
+    </script>
+    <script src="{{asset "/static/mobile.js"}}" defer></script>
+</body>
+</html>

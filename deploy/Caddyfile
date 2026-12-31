@@ -1,0 +1,4 @@
+# 把 crm.example.com 换成你的域名，HTTPS 证书会自动申请。
+crm.example.com {
+	reverse_proxy clanreach:8080
+}

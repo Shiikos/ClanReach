@@ -1,0 +1,123 @@
+{{define "round-acts"}}<a class="btn btn-ghost btn-sm" href="/campaigns/new?from={{.ID}}">复制</a>
+                                    {{if not .Busy}}<a class="btn btn-ghost btn-sm" href="/campaigns/{{.ID}}/edit">编辑</a>{{end}}
+                                    <button type="button" class="btn btn-ghost btn-sm js-arch" data-id="{{.ID}}" data-arch="{{if .Archived}}0{{else}}1{{end}}">{{if .Archived}}取消归档{{else}}归档{{end}}</button>
+                                    {{if not .Busy}}<button type="button" class="btn btn-ghost btn-sm danger-text js-del" data-id="{{.ID}}" data-admin data-confirm="删除「{{.Name}}」？删掉后统计里也不再算这一轮，不能恢复。只是不想看到的话，用「归档」。">删除</button>{{end}}{{end}}{{template "head" "轮次"}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "rounds" $}}
+    <main class="main">
+        <div class="page page-wide">
+            <div class="page-head head-center">
+                <div class="title-count">
+                    <h1>轮次</h1>
+                    <span class="muted">{{.TotalText}}</span>
+                </div>
+                <a class="btn btn-primary" href="/campaigns/new">+ 开始新一轮</a>
+            </div>
+
+            <div class="find-line">
+                <nav class="seg-join seg-six" aria-label="按状态筛选">
+                    {{range .Chips}}<a class="{{if eq .Key $.F}}is-on{{end}}{{if not .N}} is-zero{{end}}"{{if eq .Key $.F}} aria-current="page"{{end}} href="{{.Href}}">{{.Label}} <span class="opt-n">{{.N}}</span></a>{{end}}
+                </nav>
+                <form class="search-box search-fixed" method="GET" action="/campaigns" role="search">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                    <input class="input" name="q" value="{{.Q}}" aria-label="搜索轮次，按回车" placeholder="搜轮次名字或主题" enterkeyhint="search">
+                    {{if .F}}<input type="hidden" name="f" value="{{.F}}">{{end}}
+                    {{if .Q}}<a class="search-clear" href="{{.NoQueryHref}}" aria-label="清除搜索">✕</a>{{end}}
+                </form>
+            </div>
+
+            {{if eq .F "archived"}}<div class="small muted">归档的轮次不在首页显示，数据和统计都还在。</div>{{end}}
+
+            <section class="card card-flush">
+                <div class="table-wrap">
+                    <table class="table rounds-table">
+                        <thead><tr><th>轮次</th><th>状态</th><th>日期</th><th class="num">发出</th><th class="num">已读</th><th class="num">回复</th><th class="num"><span class="sr-only">操作</span></th></tr></thead>
+                        <tbody>
+                        {{range .Rounds}}
+                        <tr>
+                            <td class="round-name">
+                                <div class="round-title"><a class="ellipsis" href="/campaigns/{{.ID}}" title="{{.Name}}">{{.Name}}</a>{{if .IsAI}}<span class="tag tag-sales">AI 逐个写</span>{{end}}</div>
+                                <div class="tiny muted ellipsis" title="{{.Subject}}">{{.Subject}}</div>
+                            </td>
+                            <td class="round-status"><span class="tag {{.StatusClass}}">{{.StatusLabel}}</span></td>
+                            <td class="round-date muted nowrap">{{.DateText}}</td>
+                            <td class="num" data-label="发出">{{.Sent}} 封</td>
+                            <td class="num" data-label="已读">{{.Read}} 人 <span class="tiny muted">{{.ReadRate}}</span></td>
+                            <td class="num green" data-label="回复" style="font-weight:500">{{.Replied}} 家{{if .Sales}} <span class="tiny muted nowrap">转销售 {{.Sales}}</span>{{end}}</td>
+                            <td class="round-acts num">
+                                <div class="acts-wide">
+                                    {{template "round-acts" .}}
+                                </div>
+                                <div class="menu-wrap acts-narrow">
+                                    <button type="button" class="btn btn-ghost btn-sm js-menu" aria-haspopup="true" aria-expanded="false" aria-label="「{{.Name}}」的操作" title="更多操作">⋯</button>
+                                    <div class="menu" hidden>
+                                    {{template "round-acts" .}}
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {{else}}
+                        <tr><td colspan="7" class="empty small">{{if .Q}}没有找到「{{.Q}}」。{{else if eq .F "archived"}}还没有归档的轮次。{{else if .F}}现在没有这个状态的轮次。{{else}}还没有轮次。点右上角「开始新一轮」。{{end}}</td></tr>
+                        {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+{{template "foot"}}
+<script>
+// 窄窗口里每行的「⋯」菜单。菜单用 fixed 定位，不会被表格卡片裁掉；下面放不下就往上开。
+(function () {
+    let open = null;
+    function close(refocus) {
+        if (!open) return;
+        const b = open; open = null;
+        b.nextElementSibling.hidden = true;
+        b.setAttribute('aria-expanded', 'false');
+        if (refocus) b.focus();
+    }
+    function show(b) {
+        const m = b.nextElementSibling;
+        open = b; m.hidden = false; b.setAttribute('aria-expanded', 'true');
+        const r = b.getBoundingClientRect(), h = m.offsetHeight;
+        m.style.top = (r.bottom + 4 + h <= innerHeight - 8 ? r.bottom + 4 : Math.max(8, r.top - 4 - h)) + 'px';
+        m.style.right = document.documentElement.clientWidth - r.right + 'px';
+    }
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('.js-menu'), was = open;
+        close();
+        if (!b || b === was) return;
+        show(b);
+        if (e.detail === 0) b.nextElementSibling.querySelector('a, button').focus(); // 用键盘打开时直接到第一项
+    });
+    document.addEventListener('keydown', (e) => {
+        if (!open) return;
+        if (e.key === 'Escape') return close(true);
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const items = Array.from(open.nextElementSibling.querySelectorAll('a, button'));
+        const i = items.indexOf(document.activeElement), n = items.length;
+        e.preventDefault();
+        items[e.key === 'ArrowDown' ? (i + 1) % n : (i <= 0 ? n : i) - 1].focus();
+    });
+    document.addEventListener('focusin', (e) => { if (open && !open.parentElement.contains(e.target)) close(); });
+    window.addEventListener('scroll', () => close(), true);
+    window.addEventListener('resize', () => close());
+})();
+document.querySelectorAll('.js-arch').forEach(function (b) {
+    b.addEventListener('click', async function () {
+        try { const d = await api.post('/api/campaigns/' + b.dataset.id + '/archive', { archived: b.dataset.arch === '1' }); toast(d.message); setTimeout(() => location.reload(), 600); }
+        catch (e) { toast(e.message, true); }
+    });
+});
+document.querySelectorAll('.js-del').forEach(function (b) {
+    b.addEventListener('click', async function () {
+        try { await api.del('/campaigns/' + b.dataset.id); location.reload(); }
+        catch (e) { toast(e.message, true); }
+    });
+});
+</script>
+</body>
+</html>

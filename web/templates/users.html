@@ -1,0 +1,80 @@
+{{template "head" .Title}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "users" $}}
+    <main class="main">
+        <div class="page">
+            <div class="page-head"><div><h1>用户管理</h1><div class="small muted" style="margin-top:4px">谁能登录、能做什么、用哪个邮箱发信。<a href="/users/audit">看安全记录</a></div></div>
+                <button type="button" class="btn btn-primary" id="invite-btn" aria-expanded="false" aria-controls="invite-form">邀请用户</button></div>
+            <form class="card stack" id="invite-form" hidden>
+                <h2 class="set-h">邀请用户</h2>
+                <div class="alert alert-warn small" role="alert" data-error hidden></div>
+                <div class="grid-2">
+                    <label class="field">姓名<input class="input" name="name" maxlength="80" autocomplete="off" required></label>
+                    <label class="field">登录邮箱<input type="email" class="input" name="email" autocomplete="off" required></label>
+                    <label class="field">角色<select class="select" name="role">{{range .Roles}}<option value="{{.Name}}"{{if eq .Name "member"}} selected{{end}}>{{.Label}}</option>{{end}}</select><span class="hint">成员能看客户、发信和打电话。设置、导出、删除客户和用户管理只有管理员能做</span></label>
+                </div>
+                <div class="row" style="gap:8px"><button class="btn btn-primary btn-sm">生成邀请链接</button><button type="button" class="btn btn-ghost btn-sm" data-cancel>取消</button></div>
+            </form>
+            <div class="card stack" id="link-box" hidden>
+                <h2 class="set-h" id="link-title"></h2>
+                <p class="small">把链接发给对方。只显示这一次，只能用一次。</p>
+                <div class="row" style="gap:8px;flex-wrap:nowrap"><input class="input" id="link-url" readonly aria-label="链接" style="flex:1;min-width:0"><button type="button" class="btn btn-outline btn-sm" id="link-copy">复制</button></div>
+            </div>
+            <section class="card stack">
+                <h2 class="set-h">用户</h2>
+                <div class="table-wrap"><table class="table">
+                    <thead><tr><th>用户</th><th>角色</th><th>邮箱</th><th>上次登录</th><th></th></tr></thead>
+                    <tbody>{{range $r := .Rows}}
+                    <tr data-user="{{.U.ID}}" data-name="{{.U.Name}}" data-open="{{.Open}}">
+                        <td><strong style="font-weight:500">{{.U.Name}}</strong>{{if .IsMe}} <span class="tiny muted">（你）</span>{{end}}{{if not .U.Active}} <span class="tag tag-bad">已停用</span>{{end}}<div class="tiny muted">{{.U.Email}}</div></td>
+                        <td>{{.U.RoleLabel}}</td>
+                        <td>{{if .Box.CanSend}}{{.Box.From}} {{if .Box.Assigned}}<span class="tag tag-muted">管理员分配</span>{{else}}<span class="tag tag-ok">自己填的</span>{{end}}{{else}}还没有 <span class="tag tag-warn">不能发信</span>{{end}}</td>
+                        <td class="small">{{if .LastLogin}}{{.LastLogin}}{{else}}—{{end}}{{if .U.Sessions}}<div class="tiny muted">{{.U.Sessions}} 处登录中</div>{{end}}</td>
+                        <td style="text-align:right"><button type="button" class="btn btn-ghost btn-sm" data-more aria-expanded="false" aria-label="管理 {{.U.Name}}">管理</button></td>
+                    </tr>
+                    <tr data-panel="{{.U.ID}}" hidden><td colspan="5"><div class="soft-box stack-sm">
+                        <div class="row" style="gap:8px">
+                            {{if .U.Active}}<button type="button" class="btn btn-outline btn-sm" data-do="mailbox">{{if .Box.CanSend}}换邮箱{{else}}分配邮箱{{end}}</button>{{end}}
+                            {{if .Box.CanSend}}<button type="button" class="btn btn-outline btn-sm" data-do="mailbox/remove" data-ask="停用后，{{.U.Name}} 不能再用这个邮箱收发信。确定吗？">停用邮箱</button>{{end}}
+                            <button type="button" class="btn btn-outline btn-sm" data-do="reset">重置密码</button>
+                            <button type="button" class="btn btn-outline btn-sm" data-do="logout" data-ask="让 {{.U.Name}} 在所有设备上退出？">强制下线</button>
+                            {{if not .IsMe}}{{if .U.Active}}<button type="button" class="btn btn-danger btn-sm" data-do="active" data-body='{"active":false}' data-ask="停用 {{.U.Name}}？他会马上退出，没发的信也先不发。">停用</button>{{else}}<button type="button" class="btn btn-primary btn-sm" data-do="active" data-body='{"active":true}'>启用</button>{{end}}{{end}}
+                        </div>
+                        <div class="row" style="gap:8px">
+                            <label class="row small" style="gap:8px">角色<select class="select" data-role style="width:auto">{{range $.Roles}}<option value="{{.Name}}"{{if eq .Name $r.U.Role}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+                            <label class="row small" style="gap:8px">把他的轮次{{if .Open}}（{{.Open}} 轮还没结束）{{end}}转给<select class="select" data-transfer style="width:auto"><option value="">选一个人</option>{{range $.Active}}{{if ne .ID $r.U.ID}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</select></label>
+                            {{if .Customers}}<label class="row small" style="gap:8px">把他负责的 {{.Customers}} 家客户转给<select class="select" data-hand="transfer-customers" data-what="{{.Customers}} 家客户" style="width:auto"><option value="">选一个人</option>{{range $.Active}}{{if ne .ID $r.U.ID}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</select></label>{{end}}
+                            {{if .Reminders}}<label class="row small" style="gap:8px">把他没做完的 {{.Reminders}} 条提醒转给<select class="select" data-hand="transfer-reminders" data-what="{{.Reminders}} 条提醒" style="width:auto"><option value="">选一个人</option>{{range $.Active}}{{if ne .ID $r.U.ID}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</select></label>{{end}}
+                        </div>
+                        {{with .Limit}}<form class="stack-sm" data-limit>
+                            <strong style="font-weight:500">每天发多少</strong>
+                            <p class="small">今天已经发了 {{.Q.Used}} 封{{if .Q.Limited}}，今天最多 {{.Q.Today}} 封{{end}}。这个邮箱是你分配的，上限只有管理员能改。</p>
+                            {{template "limitfields" .}}
+                            <div><button class="btn btn-outline btn-sm">保存上限</button></div>
+                        </form>{{end}}
+                    </div></td></tr>{{end}}
+                    </tbody>
+                </table></div>
+            </section>
+            {{if .Invites}}<section class="card stack">
+                <h2 class="set-h">还没接受的邀请</h2>
+                <div class="table-wrap"><table class="table"><thead><tr><th>姓名</th><th>邮箱</th><th>角色</th><th>有效期到</th><th></th></tr></thead><tbody>
+                {{range .Invites}}<tr><td>{{.I.Name}}</td><td>{{.I.Email}}</td><td>{{.I.RoleLabel}}</td><td class="small">{{.Until}}</td><td style="text-align:right"><button type="button" class="btn btn-ghost btn-sm" data-revoke="{{.I.ID}}">撤销</button></td></tr>{{end}}
+                </tbody></table></div>
+            </section>{{end}}
+            <template id="mailbox-tpl"><form class="stack-sm" data-assign>
+                <strong style="font-weight:500" data-title></strong>
+                <div class="alert alert-warn small" role="alert" data-error hidden></div>
+                {{template "mailboxfields" .Blank}}
+                <p class="small muted" data-note></p>
+                <div class="row" style="gap:8px"><button class="btn btn-primary btn-sm">测试并分配</button><button type="button" class="btn btn-ghost btn-sm" data-cancel>取消</button></div>
+            </form></template>
+        </div>
+    </main>
+</div>
+{{template "foot"}}
+<script src="{{asset "/static/mailbox.js"}}"></script>
+<script src="{{asset "/static/users.js"}}"></script>
+</body>
+</html>

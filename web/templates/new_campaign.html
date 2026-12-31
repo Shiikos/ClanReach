@@ -1,0 +1,837 @@
+{{template "head" "开始新一轮"}}
+<link href="{{asset "/static/vendor/quill/quill.snow.css"}}" rel="stylesheet">
+<body>
+<div class="app">
+    {{template "sidebar" nav "home" $}}
+    <main class="main">
+        <div class="page page-wide">
+            <a href="/" class="back-link" id="wz-back">← 返回首页</a>
+            <ol class="stepper" id="wz-steps" aria-label="步骤">
+                <li class="cur" data-step="1"><span>1 这一轮是什么</span></li>
+                <li data-step="2"><span>2 名单<span id="wz-count-label"></span></span></li>
+                <li data-step="3"><span>3 写信</span></li>
+                <li data-step="4"><span>4 发送时间</span></li>
+            </ol>
+
+            {{if .Error}}<div class="alert alert-error" role="alert">{{.Error}}</div>{{end}}
+            {{with .CopiedFrom}}<div class="alert alert-info">已带上「{{.}}」的由头和信，名单请重新放。</div>{{end}}
+
+            <form id="campaign-form" method="POST" action="/campaigns" enctype="multipart/form-data" novalidate>
+                <input type="hidden" name="purpose" id="purpose" value="{{if .Purpose}}{{.Purpose}}{{else}}展会邀请{{end}}">
+                <input type="hidden" name="audience" id="audience" value="{{if .Audience}}{{.Audience}}{{else}}都发{{end}}">
+                <input type="hidden" name="mapping" id="mapping">
+                <input type="hidden" name="groups" id="groups">
+                <input type="hidden" name="has_header" id="has_header">
+                <input type="hidden" name="html_body" id="html_body">
+                <input type="hidden" name="html_body_b" id="html_body_b">
+                <input type="hidden" name="html_body_dealer" id="html_body_dealer">
+
+                <!-- 第 1 步 -->
+                <section class="card wz-panel page-narrow" data-panel="1" style="gap:24px;margin:0 auto;width:100%">
+                    <h1>这一轮发什么？</h1>
+                    <label class="field">给这一轮起个名字（只有你自己看得到）
+                        <input class="input" id="name" name="name" value="{{.Name}}" placeholder="例如：2027 春季展会邀请" required>
+                    </label>
+                    <fieldset class="stack-sm" style="border:0;padding:0;margin:0">
+                        <legend class="strong" style="font-size:15px;margin-bottom:10px">由头是什么？</legend>
+                        <div class="chips" data-pick-group="purpose" role="group" aria-label="由头">
+                            {{$p := .Purpose}}{{if not $p}}{{$p = "展会邀请"}}{{end}}
+                            {{range $k := (list "展会邀请" "活动 / 促销" "新品上市" "其他")}}<button type="button" class="chip{{if eq $k $p}} is-on{{end}}" data-pick="{{$k}}" aria-pressed="{{if eq $k $p}}true{{else}}false{{end}}">{{$k}}</button>{{end}}
+                        </div>
+                        <p class="hint">选了之后，写信那一步 AI 会按这个由头给你起草，你再改。</p>
+                        {{with .Season}}<div class="alert alert-warning" style="margin-top:6px"><span aria-hidden="true">🗓</span><span>采购季：{{.}}</span></div>{{end}}
+                    </fieldset>
+                    <fieldset class="stack-sm" style="border:0;padding:0;margin:0">
+                        <legend class="strong" style="font-size:15px;margin-bottom:10px">发给谁？</legend>
+                        {{$a := .Audience}}{{if not $a}}{{$a = "都发"}}{{end}}
+                        <div class="choice-grid" data-pick-group="audience" role="radiogroup" aria-label="发给谁">
+                            <button type="button" role="radio" class="choice-card{{if eq $a "老客户"}} is-on{{end}}" data-pick="老客户" aria-checked="{{if eq $a "老客户"}}true{{else}}false{{end}}"><span class="t">老客户</span><span class="d">已经在卖我们货的店</span></button>
+                            <button type="button" role="radio" class="choice-card{{if eq $a "新名单"}} is-on{{end}}" data-pick="新名单" aria-checked="{{if eq $a "新名单"}}true{{else}}false{{end}}"><span class="t">新名单</span><span class="d">新拿到的名单</span></button>
+                            <button type="button" role="radio" class="choice-card{{if eq $a "都发"}} is-on{{end}}" data-pick="都发" aria-checked="{{if eq $a "都发"}}true{{else}}false{{end}}"><span class="t">都发</span><span class="d">同一封信，两边都发</span></button>
+                        </div>
+                    </fieldset>
+                    <div class="actions-end"><button type="button" class="btn btn-primary btn-lg" data-next>下一步：名单</button></div>
+                </section>
+
+                <!-- 第 2 步 -->
+                <section class="card wz-panel page-mid" data-panel="2" hidden style="gap:20px;margin:0 auto;width:100%">
+                    {{if .FromCustomers}}
+                    <input type="hidden" name="account_ids" value="{{.AccountIDs}}">
+                    <div class="row between">
+                        <div style="flex:1;min-width:240px">
+                            <div class="small muted">从客户页带来的</div>
+                            <h1 style="margin-top:4px">已选好 <span class="green">{{len .Recipients}} 位联系人</span></h1>
+                            <p class="small muted" style="margin-top:6px">分过 TO / 抄送的店只发一封，抄送照客户里的设置；重复邮箱已去掉，退订过的不会发。</p>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-md js-pick-customers">重新选客户</button>
+                    </div>
+                    {{with .NoEmail}}<div class="alert alert-warning" id="no-email" role="status"><span>选的店里有 <b>{{len .}} 家没有邮箱</b>，没放进名单：{{range $i, $n := .}}{{if lt $i 5}}{{if $i}}、{{end}}{{$n}}{{end}}{{end}}{{if gt (len .) 5}} 等{{end}}。</span></div>{{end}}
+                    <div class="table-wrap" style="max-height:360px">
+                        <table class="table"><thead><tr><th>店名</th><th>称呼</th><th>国家</th><th>收件人</th></tr></thead>
+                        <tbody id="fc-rows"></tbody></table>
+                    </div>
+                    {{else}}
+                    <div id="li-empty" class="stack">
+                        {{with .NoEmail}}<div class="alert alert-warning" role="status"><span>选的店里有 <b>{{len .}} 家没有邮箱</b>，没放进名单：{{range $i, $n := .}}{{if lt $i 5}}{{if $i}}、{{end}}{{$n}}{{end}}{{end}}{{if gt (len .) 5}} 等{{end}}。</span></div>{{end}}
+                        <h1>把名单放进来</h1>
+                        <label class="dropzone" id="dropzone" for="excel">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"></path><path d="m6 10 6-6 6 6"></path><path d="M4 20h16"></path></svg>
+                            <span class="t">把 Excel / CSV 拖到这里，或点这里选文件</span>
+                            <span class="d">最好第一行写表头：<b>email</b>（必须）和 <b>name</b>（对方名字，信里用来称呼）；要抄送同店的人，加 <b>CC Email</b> / <b>CC Name</b> 列</span>
+                            <span class="d">没有表头也行，系统会自己认出哪列是邮箱、哪列是名字，再请你确认</span>
+                        </label>
+                        <input type="file" id="excel" name="excel" accept=".xlsx,.xlsm,.csv,.txt" class="sr-only">
+                        <div class="small muted" style="text-align:center">或者 <button type="button" class="btn-link" id="paste-toggle">直接粘贴一堆邮箱</button> · <button type="button" class="btn-link js-pick-customers">从老客户里选</button></div>
+                        <div id="paste-box" class="stack-sm" hidden>
+                            <label class="field">一行一个邮箱，后面可以跟名字
+                                <textarea class="textarea" id="pasted" name="pasted" rows="6" placeholder="marco@example.com Marco&#10;sonia@example.org"></textarea>
+                            </label>
+                            <div><button type="button" class="btn btn-outline btn-md" id="paste-go">整理这些邮箱</button></div>
+                        </div>
+                        <div id="li-loading" class="small muted" hidden><span class="spin" aria-hidden="true"></span> 正在读名单…</div>
+                    </div>
+
+                    <div id="li-map" class="stack" hidden>
+                        <div>
+                            <div class="small muted" id="li-map-file"></div>
+                            <h1 style="margin-top:4px">这样认对吗？</h1>
+                            <p class="small" style="margin-top:6px" id="li-map-desc">表格里没有 email / name 表头，系统按内容猜了每一列是什么。看一眼前几行，不对就在下拉框里改。</p>
+                        </div>
+                        <div class="table-wrap"><table class="table" id="li-map-table"></table></div>
+                        <div class="alert alert-warning" id="li-map-warn" hidden></div>
+                        <div class="row">
+                            <label class="check small"><input type="checkbox" id="li-first-is-header"> 第一行其实是表头</label>
+                            <span class="spacer"></span>
+                            <button type="button" class="btn btn-ghost btn-md js-li-reset">换一个文件</button>
+                            <button type="button" class="btn btn-primary btn-md" id="li-confirm">认对了，开始整理</button>
+                        </div>
+                    </div>
+
+                    <div id="li-done" class="stack" hidden>
+                        <div class="row between">
+                            <div>
+                                <div class="small muted" id="li-done-file"></div>
+                                <h1 style="margin-top:4px">整理好了：<span class="green" id="li-total"></span>可以发</h1>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-md js-li-reset">换一个文件</button>
+                        </div>
+                        <ul class="clean-list" id="li-report"></ul>
+                        <div class="table-wrap" style="max-height:380px">
+                            <table class="table" style="min-width:680px"><thead><tr><th>店名</th><th>称呼</th><th>国家</th><th>收件人</th><th>情况</th></tr></thead><tbody id="li-rows"></tbody></table>
+                        </div>
+                        <p class="small muted">整理后的名单会存进「客户」，下次不用再洗。</p>
+                    </div>
+                    {{end}}
+                    <div class="row between">
+                        <button type="button" class="btn btn-ghost btn-md" data-prev>上一步</button>
+                        <button type="button" class="btn btn-primary btn-lg" data-next>下一步：写信</button>
+                    </div>
+                </section>
+
+                <!-- 第 3 步 -->
+                <div class="wz-panel" data-panel="3" hidden style="display:flex;flex-direction:column;gap:16px">
+                  <div class="split">
+                    <section class="card split-main" style="gap:18px">
+                        <div class="row between">
+                            <h1>写信</h1>
+                            <div class="row" style="gap:12px;flex-wrap:wrap">
+                            <label class="row small" style="gap:6px"><span class="muted">用模板</span>
+                                <select class="select input-sm" id="tpl-pick" style="width:auto;max-width:220px"><option value="">选一个…</option></select>
+                            </label>
+                            <button type="button" class="btn btn-link btn-sm" id="tpl-save">把这封存成模板</button>
+                            {{if .RecentRounds}}
+                            <label class="row small" style="gap:6px"><span class="muted">用上次的信改</span>
+                                <select class="select input-sm" id="reuse" style="width:auto;max-width:240px"><option value="">选一轮…</option>{{range .RecentRounds}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select>
+                            </label>
+                            {{end}}
+                            </div>
+                        </div>
+                        <div class="choice-grid" role="radiogroup" aria-label="写法" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+                            <label class="choice-card"><input type="radio" name="content_mode" value="manual" {{if ne .ContentMode "ai_personalized"}}checked{{end}}><span class="t">同一封信</span><span class="d">每家自动换名字和开头</span></label>
+                            <label class="choice-card"><input type="radio" name="content_mode" value="ai_personalized" {{if eq .ContentMode "ai_personalized"}}checked{{end}}><span class="t">AI 逐个写整封</span><span class="d">按每家店的情况写，适合重点客户</span></label>
+                        </div>
+                        <div id="ai-panel" class="tint-box stack-sm" style="padding:16px" hidden>
+                            <label class="field">这一轮的卖点（中文也行）
+                                <textarea class="textarea" id="campaign_brief" name="campaign_brief" rows="3" placeholder="例如：展位现场看新品，展会期间下单享首单优惠">{{.CampaignBrief}}</textarea>
+                            </label>
+                            <div class="row" style="gap:12px">
+                                <label class="field" style="flex:1;min-width:160px">篇幅
+                                    <select class="select" name="email_length"><option value="concise" {{if ne .EmailLength "standard"}}selected{{end}}>短（80–120 词）</option><option value="standard" {{if eq .EmailLength "standard"}}selected{{end}}>中（120–160 词）</option></select>
+                                </label>
+                                <label class="field" style="flex:1;min-width:160px">语气
+                                    <select class="select" name="email_style"><option value="professional" {{if or (eq .EmailStyle "") (eq .EmailStyle "professional")}}selected{{end}}>亲切、专业</option><option value="warm" {{if eq .EmailStyle "warm"}}selected{{end}}>轻松</option><option value="consultative" {{if eq .EmailStyle "consultative"}}selected{{end}}>正式、顾问式</option></select>
+                                </label>
+                            </div>
+                            <p class="small muted">AI 先看每家店的网站，再写整封信；找不到网站的会跳过。下面的正文作为参考范文（可以不写）。</p>
+                        </div>
+                        <label class="field" id="subject-field">主题
+                            <input class="input" id="subject" name="subject" value="{{.Subject}}" placeholder="例如：Meet us at NY NOW 2027">
+                        </label>
+                        <div class="field">
+                            <span class="l">正文</span>
+                            <div class="editor-wrap">
+                                <div class="editor-extra" role="toolbar" aria-label="插入">
+                                    <button type="button" id="insert-image-btn">插入图片</button>
+                                    <button type="button" id="insert-eml-btn">导入 EML 模板</button>
+                                    <input type="file" id="image-input" accept="image/*" hidden>
+                                    <input type="file" id="eml-input" accept=".eml" hidden>
+                                </div>
+                                <div id="editor"></div>
+                            </div>
+                        </div>
+                        <div class="row small" style="gap:6px">
+                            <span class="muted">插入：</span>
+                            <button type="button" class="chip chip-sm" data-field="{名字}">名字</button>
+                            <button type="button" class="chip chip-sm" data-field="{店名}">店名</button>
+                            <button type="button" class="chip chip-sm" data-field="{国家}">国家</button>
+                            <button type="button" class="chip chip-sm" data-field="{个性化开头}">个性化开头</button>
+                        </div>
+                        <div class="field"><span class="l">附件（可选）</span>{{template "attach-box" .Attachments}}<span class="tiny muted">第一封信会带上，自动跟进的信不带。</span></div>
+                        <div class="soft-box stack-sm">
+                            <div class="row between"><b>让 AI 帮忙</b><button type="button" class="btn btn-soft btn-sm" id="analyze-btn">检查回复率</button></div>
+                            <div id="analyze-result" hidden><div id="analyze-content" class="small"></div></div>
+                            <div class="row" style="gap:6px">
+                                <button type="button" class="btn btn-outline btn-sm" data-ai="draft">按「<span id="purpose-label">展会邀请</span>」起草一版</button>
+                                <button type="button" class="btn btn-outline btn-sm" data-ai="native">改得更地道</button>
+                                <button type="button" class="btn btn-outline btn-sm" data-ai="shorter">缩短一点</button>
+                                <button type="button" class="btn btn-outline btn-sm" data-ai="translate">中文写，翻成英文</button>
+                            </div>
+                            {{if not .AIReady}}<p class="tiny warn-text">还没配 AI，先到「设置 › AI」填密钥。</p>{{end}}
+                        </div>
+                        {{if .Offers}}
+                        <div class="stack-sm">
+                            <div class="small"><b>加一句钩子</b> <span class="muted">（括号里是以前用过的回复率，在「设置 › 钩子库」里管理）</span></div>
+                            <div class="row" style="gap:6px">
+                                {{range .Offers}}<button type="button" class="chip chip-sm offer-chip" data-text="{{.Text}}" title="{{.Text}}">{{.Name}}{{if .ReplyRate}}（{{.ReplyRate}}）{{end}}</button>{{end}}
+                            </div>
+                        </div>
+                        {{end}}
+                        <details class="soft-box" id="dealer-box" hidden>
+                            <summary class="strong" style="cursor:pointer;font-weight:500">老客户单独一个版本（<span id="dealer-n">0</span> 家老客户）</summary>
+                            <div class="stack-sm" style="padding-top:12px">
+                                <p class="small muted">上面那封发给新店；这里写给已经在卖我们货的老客户，比如说「补货」「新品先给老客户看」。不写就都用上面那封。</p>
+                                <label class="field">老客户版主题<input class="input" id="subject_dealer" name="subject_dealer" placeholder="不填就用上面的主题"></label>
+                                <div class="field"><span class="l">老客户版正文</span><div class="editor-wrap"><div id="editor-d"></div></div></div>
+                                <div class="row small" style="gap:8px">
+                                    <button type="button" class="btn btn-outline btn-sm" id="copy-to-dealer">从新店版复制正文再改</button>
+                                    <span class="muted">右边预览翻到老客户时，看到的是这一版。</span>
+                                </div>
+                            </div>
+                        </details>
+                        <details class="soft-box" id="ab-box">
+                            <summary class="strong" style="cursor:pointer;font-weight:500">A/B 测试：再写一个版本比一比（可选）</summary>
+                            <div class="stack-sm" style="padding-top:12px">
+                                <label class="check small"><input type="checkbox" id="ab_enabled" name="ab_enabled" value="on"> 开启 A/B 测试</label>
+                                <label class="field">B 版主题<input class="input" id="subject_b" name="subject_b" placeholder="换一个说法，比如换个开场或换个钩子"></label>
+                                <div class="field"><span class="l">B 版正文</span><div class="editor-wrap"><div id="editor-b"></div></div></div>
+                                <div class="row small" style="gap:8px">
+                                    <button type="button" class="btn btn-outline btn-sm" id="copy-a-to-b">从 A 版复制正文</button>
+                                    <span>先随机挑三成的人一半发 A 一半发 B，</span>
+                                    <select class="select input-sm" id="ab_wait_hours" name="ab_wait_hours" style="width:auto" aria-label="等多久看结果"><option value="48" selected>48 小时</option><option value="24">24 小时</option><option value="72">72 小时</option></select>
+                                    <span>后看哪版回复多，再发给剩下的人</span>
+                                </div>
+                                <p class="tiny muted">至少 20 个收件人才能用。不能和「按对方习惯时间」一起用。人少也能用，但每版要发出 30 封以上才可能比出来，大约要 200 位收件人；比不出来就按 A 版发给剩下的人。</p>
+                            </div>
+                        </details>
+                    </section>
+
+                    <section class="card split-side" aria-label="预览" style="gap:12px">
+                        <div class="row between">
+                            <span class="small muted" style="font-weight:500">对方收到的样子</span>
+                            <div class="row" style="gap:4px">
+                                <button type="button" class="icon-btn" id="pv-prev" aria-label="上一家">‹</button>
+                                <span class="small" id="pv-pos">— / —</span>
+                                <button type="button" class="icon-btn" id="pv-next" aria-label="下一家">›</button>
+                            </div>
+                        </div>
+                        <div class="mail-preview" id="pv" style="padding:18px">
+                            <div class="head" id="pv-head">收件人：—<br>主题：—</div>
+                            <div id="pv-body" class="mail-body small">先放名单、写正文，这里会显示每家收到的样子。</div>
+                        </div>
+                        <p class="tiny muted">有名字就写 “Hi 名字,”，没有名字写 “Hi there,”。黄色那句是 AI 按这家店的店名和城市写的，每家不一样，可以点它直接改。</p>
+                        <div class="row" style="gap:6px">
+                            <label class="sr-only" for="test-to">测试收件邮箱</label>
+                            <input class="input input-sm" id="test-to" type="email" placeholder="你的邮箱" style="flex:1;min-width:150px">
+                            <button type="button" class="btn btn-outline btn-sm" id="test-send">先发一封给我看看</button>
+                        </div>
+                    </section>
+                  </div>
+                    <div class="row between">
+                        <button type="button" class="btn btn-ghost btn-md" data-prev>上一步</button>
+                        <button type="button" class="btn btn-primary btn-lg" data-next>下一步：选发送时间</button>
+                    </div>
+                </div>
+
+                <!-- 第 4 步 -->
+                <section class="card wz-panel page-narrow" data-panel="4" hidden style="gap:22px;margin:0 auto;width:100%">
+                    <h1>最后看一眼</h1>
+                    <dl class="kv">
+                        <dt>发给</dt><dd><span id="sum-n">—</span> <button type="button" class="btn-link" data-goto="2">看名单</button></dd>
+                        <dt>发件人</dt><dd>{{if .SenderLine}}{{.SenderLine}}{{else}}<span class="warn-text">还没设置发信邮箱，<a href="/mailbox">去设置</a></span>{{end}}</dd>
+                        <dt>主题</dt><dd id="sum-subject">—</dd>
+                        <dt>附件</dt><dd id="sum-attach" style="overflow-wrap:anywhere">没有</dd>
+                    </dl>
+                    <fieldset class="stack-sm" style="border:0;padding:0;margin:0">
+                        <legend class="strong" style="font-size:15px;margin-bottom:10px">什么时候发？</legend>
+                        <div class="choice-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+                            <label class="choice-card"><input type="radio" name="send_mode" value="now" checked><span class="t">现在就发</span><span class="d">每分钟最多 30 封</span></label>
+                            <label class="choice-card"><input type="radio" name="send_mode" value="schedule"><span class="t">定个时间</span><span class="d">选一个 {{tzLabel}}</span></label>
+                            <label class="choice-card"><input type="radio" name="send_mode" value="sto"><span class="t">按对方习惯时间</span><span class="d">有打开记录按习惯钟点，没有就按对方当地上午发</span></label>
+                            <label class="choice-card"><input type="radio" name="send_mode" value="draft"><span class="t">先存草稿</span><span class="d">以后在这一轮的详情里发</span></label>
+                        </div>
+                        <label class="field" id="schedule-field" hidden>发送时间（{{tzLabel}}）<input type="datetime-local" class="input" id="scheduled_at" name="scheduled_at" style="max-width:280px" disabled></label>
+                        <label class="field" id="sto-field" hidden>最早从什么时候开始（{{tzLabel}}）<input type="datetime-local" class="input" id="sto_start_at" name="sto_start_at" style="max-width:280px" disabled>
+                            <span class="hint">打开过 2 次以上的人按他常打开的钟点发；没有记录的按店铺所在地工作日上午 9–11 点发；不知道在哪的按{{tzLabel}} {{stoDefaultHour}} 发。</span></label>
+                    </fieldset>
+                    <label class="check-card">
+                        <input type="checkbox" id="auto_followup" name="auto_followup" checked>
+                        <span><span class="t">没回复的，7 天后自动跟进一次</span><br><span class="d">用一封简短的提醒信。对方一回复，就不再跟进。跟进信内容、第几天、最多 2 封，都在这一轮的详情里改。</span></span>
+                    </label>
+                    <div class="alert alert-warning" id="sum-warning" hidden></div>
+                    <div class="alert alert-info" id="sum-limit" hidden></div>
+                    <div class="row between">
+                        <button type="button" class="btn btn-ghost btn-md" data-prev>上一步</button>
+                        <div class="row" style="gap:12px"><span class="small muted" id="sum-eta"></span><button type="submit" class="btn btn-primary btn-lg" id="wizard-submit">确认发送</button></div>
+                    </div>
+                </section>
+            </form>
+        </div>
+    </main>
+</div>
+<style>
+.clean-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.clean-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 14px; border-radius: 8px; background: var(--gray-bg); font-size: 14px; }
+.clean-list li .r { color: var(--muted); font-size: 13px; }
+.clean-list li.ok { background: var(--tint-soft); }
+.clean-list li.warn { background: rgba(255, 177, 27, .12); }
+#li-map-table select { min-height: 38px; }
+#li-map-table th { vertical-align: top; min-width: 150px; }
+#li-map-table .unsure select { border-color: var(--amber); }
+.mail-preview .hl[contenteditable] { cursor: text; outline: none; }
+.mail-preview .hl:focus { box-shadow: 0 0 0 2px var(--amber); }
+.mail-body p { margin: 0 0 10px; }
+.wz-panel[hidden] { display: none !important; }
+</style>
+{{template "foot"}}
+<script src="{{asset "/static/vendor/quill/quill.js"}}"></script>
+<script src="{{asset "/static/editor.js"}}"></script>
+<script src="{{asset "/static/round-draft.js"}}"></script>
+<script src="{{asset "/static/attachments.js"}}"></script>
+<script src="{{asset "/static/vendor/marked/marked.min.js"}}"></script>
+<script src="{{asset "/static/vendor/dompurify/purify.min.js"}}"></script>
+<script src="{{asset "/static/ai-markdown.js"}}"></script>
+<script src="{{asset "/static/reply-coach.js"}}"></script>
+<script>
+(function () {
+    const $ = (s) => document.querySelector(s);
+    const TOOLBAR = [['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['link', 'clean']];
+    initEmailEditor({ initialHTML: {{jsString .HTMLBody}}, toolbar: TOOLBAR, placeholder: 'Hi {名字},\n\n{个性化开头}\n\n…' });
+    if (!{{jsString .HTMLBody}}) setMailHTML(quill, '<p>Hi {名字},</p><p>{个性化开头}</p><p><br></p>');
+    let quillB = null;
+    let quillD = null;
+    function dealerQuill() { if (!quillD) { quillD = new Quill('#editor-d', { theme: 'snow', modules: { toolbar: TOOLBAR } }); quillD.on('text-change', () => { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 400); }); } return quillD; }
+    function dealerOn() { return !!quillD && !$('#dealer-box').hidden && quillD.getText().trim().length > 0; }
+    function syncDealerBox() {
+        const n = people.filter((p) => p.dealer).length;
+        const box = document.querySelector('#dealer-box');
+        if (!box) return;
+        box.hidden = !(n > 0 && n < people.length);
+        $('#dealer-n').textContent = n;
+    }
+    let lastRange = null;
+    quill.on('editor-change', () => { const r = quill.getSelection(); if (r) lastRange = r; });
+
+    // ---------- 名单 ----------
+    const fromCustomers = {{if .FromCustomers}}true{{else}}false{{end}};
+    let people = [];
+    {{if .FromCustomers}}people = [{{range $i, $r := .Recipients}}{{if $i}},{{end}}{email: {{$r.Email}}, name: {{$r.ManagerName}}, store: {{$r.StoreName}}, country: {{$r.Country}}, dealer: {{if $.DealerSet}}{{if index $.DealerSet $r.Email}}true{{else}}false{{end}}{{else}}false{{end}}, cc: [{{range $j, $p := $r.CC}}{{if $j}},{{end}}{email: {{$p.Email}}, name: {{$p.Name}}}{{end}}]}{{end}}];{{end}}
+    let total = people.length;
+    let listOK = fromCustomers;
+    let lastMap = null;
+
+    const COLS = [['email', 'TO 邮箱 email'], ['name', 'TO 名字 name'], ['cc_email', '抄送邮箱 CC Email'], ['cc_name', '抄送名字 CC Name'], ['store', '店名'], ['country', '国家'], ['website', '网站'], ['state', '城市 / 州'], ['skip', '不用这一列']];
+    function show(id) { ['li-empty', 'li-map', 'li-done'].forEach((x) => { const el = document.getElementById(x); if (el) el.hidden = x !== id; }); }
+
+
+    // 一家店一行：TO 名字 <邮箱> + 抄送 N 人；点开能改，抄送人可以设为 TO 或去掉。
+    let groupEdits = {};
+    function greetOf(n) { const f = firstName(n); return f ? 'Hi ' + f + ',' : 'Hi there,'; }
+    function ccSummary() { return people.reduce((n, p) => n + (p.cc ? p.cc.length : 0), 0); }
+    function drawPeople(sel, note) {
+        const tb = document.querySelector(sel);
+        if (!tb) return;
+        const withTag = sel === '#li-rows';
+        tb.innerHTML = people.map((p, i) => {
+            const cc = p.cc || [];
+            let h = '<tr><td>' + (p.store ? esc(p.store) : '<span class="muted">—</span>') + (p.dealer ? ' <span class="tag tag-ok">老客户</span>' : '') + (p.known ? ' <span class="tag tag-none tiny">' + esc(p.known) + '</span>' : '') + '</td><td>' + esc(greetOf(p.name)) + '</td><td>' + esc(p.country || '—') + '</td>' +
+                '<td><span class="tiny muted">TO</span> ' + esc(p.name || '') + ' <span class="muted">&lt;' + esc(p.email) + '&gt;</span>' +
+                (cc.length ? ' <button type="button" class="btn-link small" data-exp="' + i + '" aria-expanded="false">+ 抄送 ' + cc.length + ' 人</button>' : '') + '</td>' +
+                (withTag ? '<td><span class="tag ' + (p.tagClass || 'tag-ok') + '">' + esc(p.tag || '可发送') + '</span></td>' : '') + '</tr>';
+            if (cc.length) {
+                h += '<tr class="cc-rows" data-for="' + i + '" hidden><td colspan="' + (withTag ? 5 : 4) + '"><div class="stack-sm" style="padding-left:12px;border-left:3px solid var(--border)">' +
+                    cc.map((c, j) => '<div class="row" style="gap:10px"><span class="tiny muted">抄送</span><span>' + esc(c.name || '') + ' <span class="muted">&lt;' + esc(c.email) + '&gt;</span></span><span class="spacer"></span>' +
+                        '<button type="button" class="btn btn-ghost btn-sm" data-to="' + i + ':' + j + '">设为 TO</button><button type="button" class="btn btn-ghost btn-sm" data-rmcc="' + i + ':' + j + '" aria-label="不抄送 ' + esc(c.email) + '">✕</button></div>').join('') +
+                    '</div></td></tr>';
+            }
+            return h;
+        }).join('') + (note ? '<tr><td colspan="5" class="small muted">' + esc(note) + '</td></tr>' : '');
+        tb.querySelectorAll('[data-exp]').forEach((b) => b.addEventListener('click', () => {
+            const r = tb.querySelector('.cc-rows[data-for="' + b.dataset.exp + '"]');
+            r.hidden = !r.hidden; b.setAttribute('aria-expanded', String(!r.hidden));
+        }));
+        const edit = (p) => { groupEdits[(p.orig || p.email).toLowerCase()] = { to: { email: p.email, name: p.name || '' }, cc: p.cc }; $('#groups').value = JSON.stringify(groupEdits); };
+        tb.querySelectorAll('[data-to]').forEach((b) => b.addEventListener('click', () => {
+            const [i, j] = b.dataset.to.split(':').map(Number), p = people[i];
+            if (!p.orig) p.orig = p.email;
+            const c = p.cc[j];
+            p.cc[j] = { email: p.email, name: p.name || '' };
+            p.email = c.email; p.name = c.name;
+            edit(p); drawPeople(sel, note); syncCounts(); renderPreview();
+            const r = tb.querySelector('.cc-rows[data-for="' + i + '"]'); if (r) r.hidden = false;
+        }));
+        tb.querySelectorAll('[data-rmcc]').forEach((b) => b.addEventListener('click', () => {
+            const [i, j] = b.dataset.rmcc.split(':').map(Number), p = people[i];
+            if (!p.orig) p.orig = p.email;
+            p.cc.splice(j, 1);
+            edit(p); drawPeople(sel, note); syncCounts(); renderPreview();
+        }));
+    }
+    function syncCounts() { const n = ccSummary(); $('#wz-count-label').textContent = total ? ' · ' + total + ' 家' + (n ? '（+' + n + ' 位抄送）' : '') : ''; }
+    async function analyze(extra) {
+        const fd = new FormData();
+        const pasted = $('#pasted').value.trim();
+        if (!$('#paste-box').hidden && pasted) fd.append('pasted', pasted);
+        else if ($('#excel').files[0]) fd.append('excel', $('#excel').files[0]);
+        else return;
+        if (extra) Object.keys(extra).forEach((k) => fd.append(k, extra[k]));
+        $('#li-loading').hidden = false;
+        try {
+            const d = await api.post('/api/campaigns/preview-recipients', fd);
+            if (d.needs_confirm) renderMap(d); else renderDone(d);
+        } catch (e) { toast(e.message, true); show('li-empty'); }
+        $('#li-loading').hidden = true;
+    }
+    function renderMap(d) {
+        lastMap = d;
+        $('#li-map-file').textContent = (d.file || '') + ' · ' + (d.has_header ? '第一行是表头' : '第一行不是表头');
+        $('#li-first-is-header').checked = !!d.has_header;
+        const cols = d.columns || [];
+        let h = '<thead><tr>' + cols.map((c) => '<th class="' + (c.unsure ? 'unsure' : '') + '"><div class="tiny muted">第 ' + (c.index + 1) + ' 列' + (c.header ? ' · ' + esc(c.header) : '') + '</div>' +
+            '<label class="sr-only" for="map-' + c.index + '">第 ' + (c.index + 1) + ' 列是</label><select class="select" id="map-' + c.index + '" data-col="' + c.index + '">' +
+            COLS.map(([k, l]) => '<option value="' + k + '"' + (k === c.guess ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' +
+            '<div class="tiny ' + (c.unsure ? 'warn-text' : 'muted') + '" style="margin-top:4px">' + esc(c.note || '') + '</div></th>').join('') + '</tr></thead><tbody>';
+        h += (d.sample || []).map((r) => '<tr>' + r.map((v) => '<td class="small">' + esc(v) + '</td>').join('') + '</tr>').join('') + '</tbody>';
+        $('#li-map-table').innerHTML = h;
+        const unsure = cols.filter((c) => c.unsure && c.guess === 'name');
+        const warn = $('#li-map-warn');
+        warn.hidden = !unsure.length && !d.error;
+        warn.textContent = d.error ? d.error : '第 ' + unsure.map((c) => c.index + 1).join('、') + ' 列有些像名字、有些像店名。像店名的那些会当店名用，信里称呼写 “Hi there,”，开头那句由 AI 按店名和城市写。';
+        show('li-map');
+    }
+    function renderDone(d) {
+        listOK = (d.total || 0) > 0;
+        total = d.total || 0;
+        people = (d.recipients || []).map((r) => ({ orig: r.email, email: r.email, name: r.manager_name, store: r.store_name, country: r.country, cc: r.cc || [], tag: r.tag, tagClass: r.tag_class, dealer: !!r.dealer, known: r.known || '' }));
+        groupEdits = {};
+        $('#li-done-file').textContent = (d.file || '') + ' · 共 ' + (d.row_count || 0) + ' 行';
+        $('#li-total').textContent = total + ' 家';
+        const rep = [];
+        if (d.duplicates) rep.push(['ok', '<b>' + d.duplicates + ' 行重复</b>，已合并成一条', '不用管']);
+        const bad = (d.invalid_format || 0) + (d.bounced || 0) + (d.no_mx || 0);
+        if (bad) rep.push(['', '<b>' + bad + ' 个邮箱发不出去</b>（' + [d.invalid_format ? '格式错 ' + d.invalid_format : '', d.no_mx ? '域名收不了信 ' + d.no_mx : '', d.bounced ? '以前退过信 ' + d.bounced : ''].filter(Boolean).join('，') + '）', '已跳过 · <button type="button" class="btn-link" id="show-invalid">查看</button>']);
+        if (d.promoted) rep.push(['', '<b>' + d.promoted + ' 家店</b>的 TO 发不了，由第一个抄送人改当 TO', '']);
+        if (d.unsubscribed) rep.push(['', '<b>' + d.unsubscribed + ' 家是退订过的</b>', '已跳过']);
+        if (d.role) rep.push(['warn', '<b>' + d.role + ' 个是 info@ / sales@ 这类公共邮箱</b>，老板可能看不到', '照发']);
+        if (d.name_as_store) rep.push(['', '<b>' + d.name_as_store + ' 行</b>名字一栏写的是店名，已当店名用', '称呼写 Hi there,']);
+        if (d.same_store) rep.push(['warn', '<b>' + d.same_store + ' 个邮箱</b>和别的邮箱同一个公司域名，可能是同一家店的几个人', '照发 · <a href="/settings/duplicates" target="_blank">查找相似客户</a>']);
+        if (d.cc_count) rep.push(['ok', '<b>' + d.cc_count + ' 位抄送人</b>，和 TO 在同一封信里，一家店只发一封', '共 ' + d.people_total + ' 位收件人']);
+        if (d.cc_skipped) rep.push(['', '<b>' + d.cc_skipped + ' 位抄送人</b>退订过或退过信', '已跳过']);
+        if (d.dealers) rep.push(['ok', '<b>老客户 ' + d.dealers + ' 家，新店 ' + d.new_stores + ' 家</b>', '老客户在「客户」里标记']);
+        if (d.sorted) rep.push(['ok', '<b>已按以前的回复率排好顺序</b>：回得多的国家和店铺类型排在前面，先发', '']);
+        if (d.known_stores) {
+            const ex = [];
+            if (d.known_replied) ex.push(d.known_replied + ' 家回复过');
+            if (d.known_recent) ex.push(d.known_recent + ' 家最近 30 天发过');
+            rep.push(['ok', '<b>' + d.known_stores + ' 家</b>已经在客户库里' + (ex.length ? '（' + ex.join('，') + '）' : '') + '，空着的名字、店名、国家用库里的补上了；<b>' + (d.fresh_stores || 0) + ' 家</b>是新店，发出后会加进客户库', '']);
+        }
+        $('#li-report').innerHTML = rep.map(([c, l, r]) => '<li class="' + c + '"><span>' + l + '</span><span class="r">' + r + '</span></li>').join('') || '<li class="ok"><span>名单很干净，没有要处理的。</span></li>';
+        const si = $('#show-invalid');
+        if (si) si.addEventListener('click', () => alert((d.invalid || []).join('\n') || '没有'));
+        drawPeople('#li-rows', total > people.length ? '只列出前 ' + people.length + ' 家。' : '');
+        if (d.error) toast(d.error, true);
+        show('li-done');
+        syncCounts(); syncDealerBox();
+        pvIndex = 0; renderPreview();
+    }
+    if (!fromCustomers) {
+        const ex = $('#excel'), dz = $('#dropzone');
+        // 选中文件后马上读进内存，换成内存里的副本。之后电脑上的原文件被 Excel 保存、OneDrive 同步或挪走，
+        // 最后提交时也不会报 ERR_UPLOAD_FILE_CHANGED。
+        let snapping = false;
+        ex.addEventListener('change', async () => {
+            if (snapping) return;
+            $('#mapping').value = ''; $('#has_header').value = ''; $('#paste-box').hidden = true;
+            const f = ex.files[0];
+            if (!f) return;
+            try {
+                const copy = new File([await f.arrayBuffer()], f.name, { type: f.type, lastModified: f.lastModified });
+                const dt = new DataTransfer(); dt.items.add(copy);
+                snapping = true; ex.files = dt.files; snapping = false;
+            } catch (err) { snapping = false; toast('读不了这个文件，请关掉 Excel 后重新选一次', true); ex.value = ''; return; }
+            analyze();
+        });
+        ['dragenter', 'dragover'].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.add('drag'); }));
+        ['dragleave', 'drop'].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.remove('drag'); }));
+        dz.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { ex.files = e.dataTransfer.files; ex.dispatchEvent(new Event('change')); } });
+        $('#paste-toggle').addEventListener('click', () => { $('#paste-box').hidden = !$('#paste-box').hidden; if (!$('#paste-box').hidden) $('#pasted').focus(); });
+        $('#paste-go').addEventListener('click', () => { if (!$('#pasted').value.trim()) { toast('先粘贴邮箱', true); return; } ex.value = ''; $('#mapping').value = ''; $('#has_header').value = ''; analyze(); });
+        $('#li-confirm').addEventListener('click', () => {
+            const sels = Array.from(document.querySelectorAll('#li-map-table select'));
+            const m = sels.map((s) => s.value);
+            if (!m.includes('email')) { toast('要选一列是邮箱', true); return; }
+            $('#mapping').value = m.join(',');
+            $('#has_header').value = $('#li-first-is-header').checked ? '1' : '0';
+            analyze({ mapping: $('#mapping').value, has_header: $('#has_header').value });
+        });
+        $('#li-first-is-header').addEventListener('change', () => { $('#has_header').value = $('#li-first-is-header').checked ? '1' : '0'; analyze({ has_header: $('#has_header').value }); });
+        document.querySelectorAll('.js-li-reset').forEach((b) => b.addEventListener('click', () => {
+            $('#excel').value = ''; $('#pasted').value = ''; $('#mapping').value = ''; $('#has_header').value = '';
+            listOK = false; total = 0; people = []; groupEdits = {}; $('#groups').value = ''; $('#wz-count-label').textContent = ''; show('li-empty');
+        }));
+    } else {
+        drawPeople('#fc-rows', '');
+        syncCounts(); syncDealerBox();
+    }
+
+    // ---------- 写法 ----------
+    function aiMode() { return document.querySelector('input[name="content_mode"]:checked').value === 'ai_personalized'; }
+    function syncMode() {
+        const ai = aiMode();
+        $('#ai-panel').hidden = !ai;
+        $('#subject').disabled = ai;
+        $('#subject-field').style.opacity = ai ? '.55' : '';
+        $('#ab-box').hidden = ai;
+        if (ai) $('#ab_enabled').checked = false;
+    }
+    document.querySelectorAll('input[name="content_mode"]').forEach((r) => r.addEventListener('change', syncMode));
+    syncMode();
+
+    $('#purpose').addEventListener('change', () => { $('#purpose-label').textContent = $('#purpose').value; });
+    $('#purpose-label').textContent = $('#purpose').value;
+
+    document.querySelectorAll('[data-field]').forEach((b) => b.addEventListener('click', () => {
+        const at = lastRange ? lastRange.index : Math.max(quill.getLength() - 1, 0);
+        quill.insertText(at, b.dataset.field, 'user');
+        quill.setSelection(at + b.dataset.field.length, 0);
+    }));
+    document.querySelectorAll('.offer-chip').forEach((b) => b.addEventListener('click', () => {
+        const t = b.dataset.text;
+        const at = lastRange ? lastRange.index : Math.max(quill.getLength() - 1, 0);
+        quill.insertText(at, '\n' + t + '\n', 'user');
+        quill.setSelection(at + t.length + 2, 0);
+    }));
+
+    // ---------- 模板 / 老客户版 ----------
+    let templates = [];
+    async function loadTemplates() {
+        try {
+            const d = await api.get('/api/templates');
+            templates = d.templates || [];
+            $('#tpl-pick').innerHTML = '<option value="">' + (templates.length ? '选一个…' : '还没有模板') + '</option>' + templates.map((t) => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
+        } catch (e) { /* 模板读不到不影响写信 */ }
+    }
+    loadTemplates();
+    $('#tpl-pick').addEventListener('change', function () {
+        const t = templates.find((x) => String(x.id) === this.value);
+        this.value = '';
+        if (!t) return;
+        if (quill.getText().replace(/\s|\{[^}]*\}|Hi/g, '').length > 10 && !confirm('用模板「' + t.name + '」替换现在写的？')) return;
+        $('#subject').value = t.subject; setMailHTML(quill, t.html); toast('已用模板「' + t.name + '」，改一改再发');
+        renderPreview();
+    });
+    $('#tpl-save').addEventListener('click', async function () {
+        const name = prompt('模板叫什么？比如：展会邀请、新品上市、节日备货'); if (!name || !name.trim()) return;
+        try { const d = await api.post('/api/templates', { name: name.trim(), subject: $('#subject').value, html: quill.root.innerHTML }); toast(d.message); loadTemplates(); }
+        catch (e) { toast(e.message, true); }
+    });
+    $('#dealer-box').addEventListener('toggle', function () { if (this.open) dealerQuill(); });
+    $('#copy-to-dealer').addEventListener('click', () => {
+        const q = dealerQuill();
+        if (q.getText().trim() && !confirm('老客户版正文会被覆盖，确定吗？')) return;
+        setMailHTML(q, quill.root.innerHTML);
+        if (!$('#subject_dealer').value.trim()) $('#subject_dealer').value = $('#subject').value;
+        renderPreview();
+    });
+    const reuse = $('#reuse');
+    if (reuse) reuse.addEventListener('change', async () => {
+        if (!reuse.value) return;
+        if (quill.getText().replace(/\s|\{[^}]*\}|Hi/g, '').length > 10 && !confirm('用那一轮的信替换现在写的？')) { reuse.value = ''; return; }
+        try { const d = await api.get('/api/campaigns/' + reuse.value + '/content'); $('#subject').value = d.subject; setMailHTML(quill, d.html); toast('已换成那一轮的信，改一改再发'); }
+        catch (e) { toast(e.message, true); }
+        reuse.value = '';
+    });
+
+    document.querySelectorAll('[data-ai]').forEach((b) => b.addEventListener('click', async () => {
+        busy(b, true, 'AI 在写');
+        try {
+            const d = await api.post('/api/ai/rewrite', { action: b.dataset.ai, purpose: $('#purpose').value + '。' + ($('#name').value || ''), subject: $('#subject').value, html: quill.root.innerHTML });
+            $('#subject').value = d.subject;
+            setMailHTML(quill, d.html);
+            toast('写好了，看一下再改');
+        } catch (e) { toast(e.message, true); }
+        busy(b, false);
+    }));
+
+    $('#analyze-btn').addEventListener('click', async function () {
+        const subject = $('#subject').value, html = quill.root.innerHTML;
+        if (!subject || !quill.getText().trim()) { toast('先写主题和正文', true); return; }
+        busy(this, true, '检查中');
+        try { const d = await api.post('/api/analyze', { subject, html_body: html }); renderReplyCoach(d); $('#analyze-result').hidden = false; }
+        catch (e) { toast(e.message, true); }
+        busy(this, false);
+    });
+
+    $('#ab_enabled').addEventListener('change', function () {
+        if (this.checked && !quillB) quillB = new Quill('#editor-b', { theme: 'snow', modules: { toolbar: TOOLBAR } });
+    });
+    $('#ab-box').addEventListener('toggle', function () { if (this.open && !quillB) { quillB = new Quill('#editor-b', { theme: 'snow', modules: { toolbar: TOOLBAR } }); } });
+    $('#copy-a-to-b').addEventListener('click', () => {
+        if (!quillB) quillB = new Quill('#editor-b', { theme: 'snow', modules: { toolbar: TOOLBAR } });
+        if (quillB.getText().trim() && !confirm('B 版正文会被 A 版覆盖，确定吗？')) return;
+        setMailHTML(quillB, quill.root.innerHTML);
+        if (!$('#subject_b').value) $('#subject_b').value = $('#subject').value;
+        $('#ab_enabled').checked = true;
+    });
+    const abOn = () => !aiMode() && $('#ab_enabled').checked;
+
+    // ---------- 预览 ----------
+    let pvIndex = 0;
+    const openers = {};
+    function firstName(n) { n = (n || '').trim(); if (!n || /@|\d/.test(n)) return ''; return n.split(/\s+/)[0]; }
+    async function loadOpener(p) {
+        if (openers[p.email] !== undefined) return;
+        openers[p.email] = null;
+        try { const d = await api.post('/api/ai/opener', { email: p.email, store: p.store, country: p.country }); openers[p.email] = d.opener || ''; }
+        catch (e) { openers[p.email] = ''; }
+        renderPreview();
+    }
+    function renderPreview() {
+        const p = people[pvIndex];
+        const useDealer = p && p.dealer && dealerOn();
+        $('#pv-pos').textContent = people.length ? (pvIndex + 1) + ' / ' + total : '— / —';
+        let html = useDealer ? quillD.root.innerHTML : quill.root.innerHTML;
+        const subj = useDealer && $('#subject_dealer').value.trim() ? $('#subject_dealer').value : $('#subject').value;
+        if (!p) { $('#pv-head').innerHTML = '收件人：—<br>主题：' + esc(subj || '—'); return; }
+        const fn = firstName(p.name) || 'there';
+        const rep = (s) => s.replace(/\{\s*(名字|first[\s_-]*name)\s*\}/gi, esc(fn)).replace(/\{\s*(店名|store[\s_-]*name|company)\s*\}/gi, esc(p.store || 'your store')).replace(/\{\s*(国家|country)\s*\}/gi, esc(p.country || ''));
+        html = rep(html);
+        if (/\{\s*(个性化开头|opener)\s*\}/i.test(html)) {
+            const o = openers[p.email];
+            if (o === undefined) loadOpener(p);
+            const cell = o == null ? '<span class="hl muted">AI 正在写这一句…</span>' : (o ? '<span class="hl" contenteditable="true" data-email="' + esc(p.email) + '">' + esc(o) + '</span>' : '<span class="hl muted">（这家没写出开头，发送时这一句会去掉）</span>');
+            html = html.replace(/\{\s*(个性化开头|opener)\s*\}/gi, cell);
+        }
+        $('#pv-head').innerHTML = '收件人 TO：' + esc(p.name ? p.name + ' <' + p.email + '>' : p.email) +
+            ((p.cc && p.cc.length) ? '<br>抄送：' + p.cc.map((c) => esc(c.name ? c.name + ' <' + c.email + '>' : c.email)).join('，') : '') +
+            '<br>主题：' + esc(rep(subj) || '—') + (p.dealer && dealerOn() ? '<br><span class="tag tag-ok">老客户版</span>' : '');
+        $('#pv-body').innerHTML = sanitizeHTML(html);
+        const ed = $('#pv-body .hl[contenteditable]');
+        if (ed) ed.addEventListener('blur', async () => {
+            const t = ed.innerText.trim();
+            if (!t || t === openers[p.email]) return;
+            openers[p.email] = t;
+            try { await api.post('/api/ai/opener', { email: p.email, store: p.store, country: p.country, text: t }); toast('这家的开头已改，发送时用你改的'); } catch (e) { toast(e.message, true); }
+        });
+    }
+    $('#pv-prev').addEventListener('click', () => { if (!people.length) return; pvIndex = (pvIndex + people.length - 1) % people.length; renderPreview(); });
+    $('#pv-next').addEventListener('click', () => { if (!people.length) return; pvIndex = (pvIndex + 1) % people.length; renderPreview(); });
+    let pvTimer = null;
+    quill.on('text-change', () => { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 400); });
+    $('#subject').addEventListener('input', () => { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 400); });
+
+    const testTo = $('#test-to');
+    testTo.value = localStorage.getItem('et-test-to') || '';
+    $('#test-send').addEventListener('click', async function () {
+        const to = testTo.value.trim();
+        if (!to) { toast('填一个你能收信的邮箱', true); testTo.focus(); return; }
+        localStorage.setItem('et-test-to', to);
+        busy(this, true, '发送中');
+        try { const d = await api.post('/api/campaigns/test-send', { to, sample: people[pvIndex] ? people[pvIndex].email : '', subject: $('#subject').value, html: quill.root.innerHTML, attachments: AttachBox.ids($('.att-box')) }); toast(d.message); }
+        catch (e) { toast(e.message, true); }
+        busy(this, false);
+    });
+
+    // ---------- 发送时间 ----------
+    function sendMode() { return document.querySelector('input[name="send_mode"]:checked').value; }
+    const pad = (n) => String(n).padStart(2, '0');
+    function tomorrow9() { const d = new Date(Date.now() + 864e5); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T09:00'; }
+    function syncSend() {
+        const m = sendMode();
+        $('#schedule-field').hidden = m !== 'schedule'; $('#scheduled_at').disabled = m !== 'schedule';
+        $('#sto-field').hidden = m !== 'sto'; $('#sto_start_at').disabled = m !== 'sto';
+        if (m === 'schedule' && !$('#scheduled_at').value) $('#scheduled_at').value = tomorrow9();
+        if (m === 'sto' && !$('#sto_start_at').value) $('#sto_start_at').value = tomorrow9();
+        fillSummary();
+    }
+    document.querySelectorAll('input[name="send_mode"]').forEach((r) => r.addEventListener('change', syncSend));
+
+    // ---------- 分步 ----------
+    let step = 1;
+    function showStep(n) {
+        step = n;
+        document.querySelectorAll('.wz-panel').forEach((p) => { p.hidden = String(n) !== p.dataset.panel; });
+        document.querySelectorAll('#wz-steps li').forEach((li) => { const s = +li.dataset.step; li.className = s < n ? 'done' : (s === n ? 'cur' : ''); });
+        if (n === 3) renderPreview();
+        if (n === 4) syncSend();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function checkStep(n) {
+        if (n === 1 && !$('#name').value.trim()) return '给这一轮起个名字';
+        if (n === 2 && !listOK) return '先放名单：上传表格、粘贴邮箱，或者从客户里选';
+        if (n === 3) {
+            if (aiMode()) { if (!$('#campaign_brief').value.trim()) return '写几句这一轮的卖点'; }
+            else {
+                if (!$('#subject').value.trim()) return '写一下主题';
+                if (!quill.getText().replace(/\{[^}]*\}|Hi|,/g, '').trim()) return '写一下正文';
+                if (abOn()) {
+                    if (!$('#subject_b').value.trim()) return '写一下 B 版主题';
+                    if (!quillB || !quillB.getText().trim()) return '写一下 B 版正文（可以点「从 A 版复制正文」）';
+                    if ($('#subject_b').value.trim() === $('#subject').value.trim() && quillB.root.innerHTML === quill.root.innerHTML) return 'B 版和 A 版一模一样，至少改一处';
+                    if (total && total < 20) return 'A/B 测试至少要 20 个收件人，现在只有 ' + total + ' 个。可以先关掉 A/B';
+                }
+            }
+        }
+        if (n === 4) {
+            const m = sendMode();
+            if (m === 'schedule' || m === 'sto') {
+                const v = $(m === 'schedule' ? '#scheduled_at' : '#sto_start_at').value;
+                if (!v) return '选一个时间';
+                if (new Date(v) <= new Date()) return '时间要晚于现在';
+            }
+            if (m === 'sto' && abOn()) return 'A/B 测试不能和「按对方习惯时间」一起用';
+        }
+        return '';
+    }
+    // 按每天的上限估算几天发完，和 services/send_limit.go 的 Days 一样算。
+    const QUOTA = {{.Quota}};
+    function limitPlan(n, later) {
+        if (!QUOTA || !n) return '';
+        const cap = (i) => QUOTA.day ? Math.min(QUOTA.limit, QUOTA.start + QUOTA.step * (QUOTA.day + i - 1)) : QUOTA.limit;
+        const left = later ? QUOTA.today : QUOTA.left;
+        let days = left ? 1 : 0, rest = n - left;
+        for (let i = 1; rest > 0 && days < 9999; i++) { rest -= cap(i); days++; }
+        const warm = QUOTA.today < QUOTA.limit ? '预热中，今天最多 ' + QUOTA.today + ' 封，会慢慢加到 ' + QUOTA.limit + ' 封。' : '每天最多 ' + QUOTA.limit + ' 封。';
+        if (!later && !left) return '今天已经发满上限。这 ' + n + ' 封从明天开始自动发，大约要 ' + days + ' 天发完。' + warm;
+        if (days === 1) return '按现在的上限，一天就能发完。' + warm;
+        return '按现在的上限，' + n + ' 封大约要 ' + days + ' 天发完，每天自动接着发，不用再点。' + warm;
+    }
+    function fillSummary() {
+        const ccN = ccSummary();
+        $('#sum-n').textContent = total ? total + ' 家店，共 ' + (total + ccN) + ' 位收件人' + (ccN ? '（其中抄送 ' + ccN + ' 位）' : '') : '—';
+        $('#sum-subject').textContent = aiMode() ? 'AI 按每家店分别写' : ($('#subject').value || '—') + (abOn() ? '（B 版：' + $('#subject_b').value + '）' : '');
+        $('#sum-attach').textContent = AttachBox.list(document.querySelector('.att-box')).map((a) => a.name).join('、') || '没有';
+        const m = sendMode(), sub = $('#wizard-submit'), warn = $('#sum-warning');
+        const mins = Math.max(1, Math.ceil(total / 30));
+        $('#sum-eta').textContent = m === 'now' && total ? '大约 ' + mins + ' 分钟发完' : '';
+        if (m === 'now') { sub.textContent = '确认发送' + (total ? ' ' + total + ' 封' : ''); warn.hidden = true; }
+        else if (m === 'draft') { sub.textContent = '存草稿'; warn.hidden = true; }
+        else { sub.textContent = '到点自动发'; warn.hidden = false; warn.textContent = '到时间会自动发出，之前可以在这一轮的详情里取消。'; }
+        if (aiMode() && m === 'now') { warn.hidden = false; warn.textContent = 'AI 要先逐个写信，写完会自动发出。'; }
+        $('#auto_followup').closest('label').hidden = aiMode();
+        const plan = m === 'draft' ? '' : limitPlan(total, m !== 'now');
+        $('#sum-limit').hidden = !plan; $('#sum-limit').textContent = plan;
+        if (plan && m === 'now' && (!QUOTA.left || total > QUOTA.left)) $('#sum-eta').textContent = '';
+    }
+    document.querySelectorAll('[data-next]').forEach((b) => b.addEventListener('click', () => { const e = checkStep(step); if (e) { toast(e, true); return; } showStep(step + 1); }));
+    document.querySelectorAll('[data-prev]').forEach((b) => b.addEventListener('click', () => showStep(step - 1)));
+    document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => showStep(+b.dataset.goto)));
+
+    $('#campaign-form').addEventListener('submit', (e) => {
+        for (let n = 1; n <= 4; n++) { const err = checkStep(n); if (err) { e.preventDefault(); showStep(n); toast(err, true); return; } }
+        const m = sendMode();
+        if (m === 'now' && !confirm('现在发出 ' + total + ' 封信？发出后不能撤回。' + (QUOTA ? '\n\n' + limitPlan(total) : ''))) { e.preventDefault(); return; }
+        if (aiMode()) {
+            const ref = quill.getText().trim();
+            if (ref.replace(/\{[^}]*\}|Hi|,/g, '').trim()) $('#campaign_brief').value += '\n\n参考范文：\n' + ref;
+            $('#html_body').value = '';
+            $('#subject').disabled = false; $('#subject').value = '';
+        } else {
+            $('#html_body').value = quill.root.innerHTML;
+            $('#html_body_b').value = abOn() && quillB ? quillB.root.innerHTML : '';
+            $('#html_body_dealer').value = dealerOn() ? quillD.root.innerHTML : '';
+        }
+        if (!$('#paste-box') || $('#paste-box').hidden) { const p = $('#pasted'); if (p) p.value = ''; }
+        // 用的是粘贴的名单时，不再带上之前选过的文件。
+        { const p = $('#pasted'), x = $('#excel'); if (x && p && p.value.trim()) x.disabled = true; }
+        RoundDraft.clear();
+        busy($('#wizard-submit'), true, '处理中');
+    });
+
+    // ---------- 去客户页选人，选完接着填 ----------
+    // 名单（account_ids）走网址，其余填过的都存在草稿里；上传的文件浏览器不让存，但去选客户时本来就还没有名单。
+    const NOT_IN_DRAFT = ['account_ids', 'groups', 'mapping', 'has_header', 'html_body', 'html_body_b', 'html_body_dealer', 'attachment', 'attachments_shown'];
+    const form = $('#campaign-form');
+    let draftID = '';
+    function collectDraft() {
+        const fields = {};
+        Array.from(form.elements).forEach((el) => {
+            if (!el.name || el.type === 'file' || NOT_IN_DRAFT.includes(el.name)) return;
+            if (el.type === 'checkbox') fields[el.name] = el.checked;
+            else if (el.type !== 'radio') fields[el.name] = el.value;
+            else if (el.checked) fields[el.name] = el.value;
+        });
+        const picked = form.elements.account_ids;
+        return {
+            id: draftID || RoundDraft.newID(), name: $('#name').value.trim(), fields, groups: groupEdits,
+            accountIds: picked ? picked.value.split(',').map(Number).filter((n) => n > 0) : [],
+            html: quill.root.innerHTML, htmlB: quillB ? quillB.root.innerHTML : '', htmlDealer: quillD ? quillD.root.innerHTML : '',
+            attachments: AttachBox.list($('.att-box')),
+        };
+    }
+    function restoreDraft(d) {
+        draftID = d.id;
+        Object.keys(d.fields).forEach((k) => {
+            const el = form.elements[k], v = d.fields[k];
+            if (!el) return;
+            const group = document.querySelector('[data-pick-group="' + k + '"]');
+            if (group) { const b = Array.from(group.querySelectorAll('[data-pick]')).find((x) => x.dataset.pick === v); if (b) b.click(); }
+            else if (typeof v === 'boolean') el.checked = v;
+            else el.value = v;
+        });
+        setMailHTML(quill, d.html);
+        AttachBox.fill($('.att-box'), d.attachments);
+        if (d.htmlB) { if (!quillB) quillB = new Quill('#editor-b', { theme: 'snow', modules: { toolbar: TOOLBAR } }); setMailHTML(quillB, d.htmlB); }
+        if (d.htmlDealer) setMailHTML(dealerQuill(), d.htmlDealer);
+        if ($('#paste-box') && d.fields.pasted) $('#paste-box').hidden = false;
+        syncMode();
+        // 之前改过的 TO / 抄送：还在名单里的店照旧。
+        const kept = {};
+        people.forEach((p) => {
+            const key = p.email.toLowerCase(), g = (d.groups || {})[key];
+            if (!g) return;
+            kept[key] = g; p.orig = p.email; p.email = g.to.email; p.name = g.to.name; p.cc = g.cc;
+        });
+        groupEdits = kept;
+        if (Object.keys(kept).length) { $('#groups').value = JSON.stringify(kept); drawPeople('#fc-rows', ''); syncCounts(); }
+        showStep(2);
+    }
+    document.querySelectorAll('.js-pick-customers').forEach((b) => b.addEventListener('click', () => {
+        if (AttachBox.uploading($('.att-box'))) { toast('附件还没传完，等一下再点', true); return; }
+        const d = collectDraft();
+        try { RoundDraft.save(d); } catch (e) { toast('这一轮填的内容太大，浏览器存不下，去选客户会丢。先把信里贴的大图删掉，改用「插入图片」', true); return; }
+        // 点浏览器后退也能回到填了一半的这一轮。
+        history.replaceState(null, '', RoundDraft.wizardURL(d.id, d.accountIds));
+        location.href = '/customers?pick=' + encodeURIComponent(d.id);
+    }));
+    (function () {
+        const id = new URLSearchParams(location.search).get('draft');
+        if (!id) return;
+        const d = RoundDraft.get(id);
+        if (d) restoreDraft(d);
+        else toast('这一轮之前填的内容找不到了，请重新填一下', true);
+    })();
+    {{if .Error}}showStep(1);{{end}}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+{{define "customer_panel"}}
+<div class="stack" data-account="{{.Account.ID}}" data-name="{{.Name}}" id="cp">
+    <div class="row between" style="align-items:flex-start;flex-wrap:nowrap">
+        <div style="min-width:0">
+            <div class="small muted">{{if .Account.Country}}{{.Account.Country}}{{else}}国家未知{{end}}{{if .Account.State}} · {{.Account.State}}{{end}}</div>
+            <h2 style="font-size:20px;margin-top:2px;overflow-wrap:anywhere">{{.Name}}</h2>
+            <div class="row cp-tags">
+                <div class="menu-wrap">
+                    <button type="button" class="tag cp-tag {{if .Dealer}}tag-ok{{else}}tag-none{{end}} js-menu" aria-haspopup="true" title="老客户 = 已经在卖我们的货">{{if .Dealer}}老客户{{else}}新店{{end}} ▾</button>
+                    <div class="menu menu-left" hidden role="menu">
+                        <button type="button" role="menuitem" class="js-dealer-set{{if .Dealer}} is-on{{end}}" data-dealer="1">老客户（已经在卖我们的货）</button>
+                        <button type="button" role="menuitem" class="js-dealer-set{{if not .Dealer}} is-on{{end}}" data-dealer="0">新店</button>
+                    </div>
+                </div>
+                {{if .Grading}}<span class="tag tag-none cp-tag cp-grading js-grade-box" data-busy role="status"><span class="spin" aria-hidden="true"></span>AI 评级中</span>
+                {{else}}<div class="menu-wrap js-grade-box">
+                    <button type="button" class="tag cp-tag {{if .Grade}}tag-sales{{else}}tag-none{{end}} js-menu" aria-haspopup="true">{{if .Grade}}{{.Grade}} 级{{if .GradeAI}} · AI{{end}}{{else}}未评级{{end}} ▾</button>
+                    <div class="menu menu-left" hidden role="menu" aria-label="评级">
+                        {{range $g := (list "A" "B" "C" "D")}}<button type="button" role="menuitem" class="js-grade{{if eq $g $.Grade}} is-on{{end}}" data-grade="{{$g}}">{{$g}} 级</button>{{end}}
+                        <button type="button" role="menuitem" class="js-ai-grade menu-split">AI 评级</button>
+                        <p class="menu-hint">自己选的会固定住，AI 不会自动改。</p>
+                    </div>
+                </div>{{end}}
+                <div class="menu-wrap">
+                    <button type="button" class="tag cp-tag {{.IntentCls}} js-intent-menu" aria-haspopup="true">意向 {{.Intent}} ▾</button>
+                    <div class="menu" hidden role="menu">
+                        <button type="button" role="menuitem" data-intent="高"{{if eq .Intent "高"}} class="is-on"{{end}}>高</button>
+                        <button type="button" role="menuitem" data-intent="中"{{if eq .Intent "中"}} class="is-on"{{end}}>中</button>
+                        <button type="button" role="menuitem" data-intent="低"{{if eq .Intent "低"}} class="is-on"{{end}}>低</button>
+                    </div>
+                </div>
+                {{with .Owner}}<div class="menu-wrap">
+                    <button type="button" class="tag cp-tag tag-none js-menu" aria-haspopup="true" title="只用来分工，大家都能看到这家">{{if .Name}}负责人 {{.Name}}{{else}}没有负责人{{end}} ▾</button>
+                    <div class="menu menu-left" hidden role="menu" aria-label="负责人">
+                        {{$id := .ID}}{{range .People}}<button type="button" role="menuitem" class="js-owner{{if eq .ID $id}} is-on{{end}}" data-owner="{{.ID}}">{{.Name}}</button>{{end}}
+                        <button type="button" role="menuitem" class="js-owner menu-split{{if eq $id 0}} is-on{{end}}" data-owner="0">没有负责人</button>
+                    </div>
+                </div>{{end}}
+                <span class="tag {{.StatusCls}}">{{.StatusLabel}}</span>
+                {{if .DNC}}<span class="tag tag-bad">不再发</span>{{end}}
+            </div>
+            <p class="small {{if .GradeErr}}danger-text{{else}}muted{{end}} js-grade-err" role="status"{{if not (or .GradeErr .GradeNote)}} hidden{{end}}>{{if .GradeErr}}AI 没评出来：{{.GradeErr}}。{{if .Grade}}原来的评级没动，{{end}}可以再点「AI 评级」，或者自己选。{{else if .GradeNote}}这次评级没用上：{{.GradeNote}}。{{end}}</p>
+        </div>
+        <button type="button" class="icon-btn js-panel-close" aria-label="关闭">✕</button>
+    </div>
+
+    <div class="cp-actions">
+        <button type="button" class="btn btn-primary js-compose" {{if .DNC}}disabled{{end}}>写信（AI 起草）</button>
+        {{if eq (len .WALinks) 1}}{{with index .WALinks 0}}<a class="btn btn-outline" href="{{.URL}}" target="_blank" rel="noopener" title="{{.Label}} {{.Num}}"><span class="ell">WhatsApp · {{.Label}}</span></a>{{end}}
+        {{else if .WALinks}}<div class="menu-wrap">
+            <button type="button" class="btn btn-outline js-menu" aria-haspopup="true">WhatsApp ▾</button>
+            <div class="menu wa-menu" hidden role="menu">
+                {{range .WALinks}}<a role="menuitem" href="{{.URL}}" target="_blank" rel="noopener"><span>{{.Label}}</span><span class="tiny muted">{{.Num}}</span></a>{{end}}
+            </div>
+        </div>{{end}}
+        {{if and .PhoneOn .CallTargets}}{{if eq (len .CallTargets) 1}}{{with index .CallTargets 0}}<button type="button" class="btn btn-outline js-call" data-call="{{.Raw}}" data-call-cc="{{.Code}}" data-call-label="{{.Label}}" data-contact="{{.ContactID}}" title="{{.Label}} {{.Display}}"><span class="ell">打电话 · {{.Label}}</span></button>{{end}}
+        {{else}}<div class="menu-wrap">
+            <button type="button" class="btn btn-outline js-menu" aria-haspopup="true">打电话 ▾</button>
+            <div class="menu wa-menu" hidden role="menu">
+                {{range .CallTargets}}<button type="button" role="menuitem" class="js-call" data-call="{{.Raw}}" data-call-cc="{{.Code}}" data-call-label="{{.Label}}" data-contact="{{.ContactID}}"><span>{{.Label}}</span><span class="tiny muted">{{.Display}}</span></button>{{end}}
+            </div>
+        </div>{{end}}{{end}}
+    </div>
+
+    <section class="stack-sm" id="cp-reminders" data-reminder-box data-src="/customers/{{.Account.ID}}?partial=1" aria-label="提醒">
+        <div class="row between"><h3 style="font-size:15px">提醒</h3><button type="button" class="btn-link small" data-rem-new="{{.Account.ID}}" data-store="{{.Name}}">＋ 设提醒</button></div>
+        {{if .Reminders}}{{template "reminder_items" .Reminders}}{{end}}
+    </section>
+
+    <section class="soft-box stack-sm" aria-label="AI 看法">
+        <div class="row between"><h3 style="font-size:15px">AI 看法</h3><button type="button" class="btn btn-link btn-sm js-rescore">重新分析</button></div>
+        {{if and .Primary .Primary.AISummary}}<div class="small js-ai-view" style="line-height:1.7;white-space:pre-wrap">{{.Primary.AISummary}}</div>
+        {{else}}<p class="small muted js-ai-view">还没分析过。点「重新分析」，AI 会看这家的网站，说说卖什么、合不合适、信怎么写。</p>{{end}}
+        {{if .ResearchAt}}<div class="row small" style="gap:12px"><button type="button" class="btn-link small js-saved-report">看完整调研报告（{{.ResearchAt}}调研）→</button>{{if .Primary}}<button type="button" class="btn-link small muted js-report" data-contact="{{.Primary.ID}}">重新调研</button>{{end}}</div>
+        <p class="tiny muted">AI 给这家写信、写开头、起草回复时，会带上这份调研的结论。</p>
+        {{else if .Primary}}<button type="button" class="btn-link small js-report" data-contact="{{.Primary.ID}}" style="align-self:flex-start">做一次完整调研 →</button>
+        <p class="tiny muted">调研完会存下来，以后 AI 给这家写信时会用上。每家要十几秒。</p>{{end}}
+    </section>
+
+    <div class="row between"><h3 style="font-size:15px">店铺信息</h3><div class="row" style="gap:14px"><button type="button" class="btn-link small js-fill">自动补全</button><button type="button" class="btn-link small js-edit">编辑</button></div></div>
+    <div id="cp-info">
+        <dl class="kv kv-sm">
+            <dt>网站</dt><dd>{{if .Account.Website}}<a href="{{formatURL .Account.Website}}" target="_blank" rel="noopener">{{.Account.Website}}</a>{{else}}—{{end}}</dd>
+            <dt>类型</dt><dd>{{if .Extra.StoreType}}{{.Extra.StoreType}}{{else}}—{{end}}</dd>
+            <dt>城市</dt><dd>{{if or .Account.State .Account.Country}}{{.Account.State}}{{if and .Account.State .Account.Country}}，{{end}}{{.Account.Country}}{{else}}—{{end}}</dd>
+            <dt>Instagram</dt><dd>{{if .Extra.Instagram}}<a href="{{.Extra.Instagram}}" target="_blank" rel="noopener">{{.Extra.Instagram}}</a>{{else}}—{{end}}</dd>
+            <dt>电话</dt><dd>{{if .Phone}}{{.Phone}}{{if and .PhoneOn .StoreCall.Raw}} <button type="button" class="btn-link small js-call call-inline" data-call="{{.StoreCall.Raw}}" data-call-cc="{{.StoreCall.Code}}" data-call-label="店铺电话" data-contact="0">拨打</button>{{end}}{{else}}—{{end}}</dd>
+            <dt>地址</dt><dd>{{if or .Account.Address .Account.ZipCode}}{{.Account.Address}} {{.Account.ZipCode}}{{else}}—{{end}}</dd>
+        </dl>
+    </div>
+    <form id="cp-edit" class="stack-sm" hidden>
+        <label class="field">店名<input class="input" name="store_name" value="{{.Account.DisplayName}}"></label>
+        <label class="field">网站<input class="input" name="website" value="{{.Account.Website}}" placeholder="https://"></label>
+        <div class="row" style="gap:8px">
+            <label class="field" style="width:130px">区号<select class="select" name="phone_dial_code"><option value="">区号</option>{{range .DialCodes}}<option value="{{.Code}}" {{if eq $.DialCode .Code}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+            <label class="field" style="flex:1;min-width:120px">电话<input class="input" name="phone_local" value="{{.PhoneLocal}}"></label>
+        </div>
+        <label class="field">地址<input class="input" name="address" value="{{.Account.Address}}"></label>
+        <div class="row" style="gap:8px">
+            <label class="field" style="flex:1;min-width:100px">州 / 省<input class="input" name="state" value="{{.Account.State}}"></label>
+            <label class="field" style="flex:1;min-width:100px">邮编<input class="input" name="zip_code" value="{{.Account.ZipCode}}"></label>
+            <label class="field" style="flex:1;min-width:100px">国家<input class="input" name="country" value="{{.Account.Country}}"></label>
+        </div>
+        <div class="row" style="gap:8px"><button type="submit" class="btn btn-primary btn-sm">保存</button><button type="button" class="btn btn-ghost btn-sm js-edit-cancel">取消</button></div>
+    </form>
+
+    <div class="stack-sm">
+        <div class="row between"><h3 style="font-size:15px">联系人</h3><button type="button" class="btn-link small js-add-contact-open">＋ 添加</button></div>
+        <form class="contact-form contact-add" id="cp-add-contact" autocomplete="off" hidden>
+            <div class="tiny muted">添加联系人：填好按「添加」或回车；不加了按「取消」或 Esc</div>
+            <div class="contact-form-fields">
+                <label class="field f-email">邮箱<input class="input input-sm" type="email" name="email" placeholder="name@shop.com" required></label>
+                <label class="field">名字<input class="input input-sm" name="manager_name" placeholder="可以不填"></label>
+                {{template "contact-numbers" .NewNums}}
+            </div>
+            <div class="row" style="gap:8px"><button type="submit" class="btn btn-primary btn-sm">添加</button><button type="button" class="btn btn-ghost btn-sm js-add-contact-cancel">取消</button></div>
+        </form>
+        {{if gt (len .People) 1}}<p class="tiny muted">{{if .Grouped}}给这家店发信时只发一封：发给 TO，抄送打开了「抄送」的人。{{else}}还没分 TO / 抄送，现在每个联系人各收一封。点某人的「设为 TO」，这家店就只发一封，其他人抄送。{{end}}</p>{{end}}
+        {{range .People}}
+        <div class="contact-row">
+            <div style="min-width:0;flex:1">
+                <div class="row" style="gap:6px;flex-wrap:wrap"><span style="font-weight:500">{{if .ManagerName}}{{.ManagerName}}{{else}}<span class="muted">（没有名字）</span>{{end}}</span>{{if eq .Role "primary"}}<span class="tag tag-ok">TO</span>{{else if eq .Role "cc"}}<span class="tag">抄送</span>{{end}}{{if .Removed}}<span class="tag tag-bad">退订或退信，不再发</span>{{end}}<span class="tag {{.IntentCls}}">意向 {{.Intent}}</span></div>
+                <div class="small muted" style="overflow-wrap:anywhere">{{.Email}}{{if .Phone}} · {{.Phone}}{{if and $.PhoneOn .Call.Raw}} <button type="button" class="btn-link small js-call call-inline" data-call="{{.Call.Raw}}" data-call-cc="{{.Call.Code}}" data-call-label="{{.Call.Label}}" data-contact="{{.ID}}">拨打</button>{{end}}{{end}}{{if and .WhatsAppURL (not .Nums.Separate)}} <a href="{{.WhatsAppURL}}" target="_blank" rel="noopener" title="WhatsApp {{.WhatsAppNum}}">WhatsApp</a>{{end}}</div>
+                {{if and .WhatsAppURL .Nums.Separate}}<div class="small"><a href="{{.WhatsAppURL}}" target="_blank" rel="noopener">WhatsApp {{.WhatsAppNum}}</a></div>{{end}}
+                {{if and (or (eq .Role "cc") (and $.Grouped (eq .Role ""))) (not .Removed)}}<label class="check tiny" style="margin-top:4px"><input type="checkbox" data-c-cc="{{.ID}}" {{if and (eq .Role "cc") (not .CCOff)}}checked{{end}}> 抄送（关掉后这个人不收信）</label>{{end}}
+            </div>
+            <div class="menu-wrap">
+                <button type="button" class="icon-btn js-contact-menu" aria-label="联系人操作" aria-haspopup="true">⋯</button>
+                <div class="menu" hidden role="menu">
+                    {{if and (gt (len $.People) 1) (ne .Role "primary") (not .Removed)}}<button type="button" role="menuitem" data-c-to="{{.ID}}">设为 TO</button>{{end}}
+                    <button type="button" role="menuitem" data-c-edit="{{.ID}}" data-email="{{.Email}}" data-name="{{.ManagerName}}" data-phone="{{.Phone}}">编辑</button>
+                    {{if gt (len $.People) 1}}<button type="button" role="menuitem" data-c-split="{{.ID}}">拆分到新店铺</button>{{end}}
+                    <button type="button" role="menuitem" class="danger-text" data-c-del="{{.ID}}" data-admin>删除</button>
+                    <div class="menu-note">建议发送时间<br>{{.STO}}</div>
+                </div>
+            </div>
+        </div>
+        <form class="contact-form" data-c-form="{{.ID}}" hidden autocomplete="off">
+            <div class="contact-form-fields">
+                <label class="field f-email">邮箱<input class="input input-sm" type="email" name="email" value="{{.Email}}" required></label>
+                <label class="field">名字<input class="input input-sm" name="manager_name" value="{{.ManagerName}}" placeholder="可以不填"></label>
+                {{template "contact-numbers" .Nums}}
+            </div>
+            <div class="row" style="gap:8px"><button type="submit" class="btn btn-primary btn-sm">保存</button><button type="button" class="btn btn-ghost btn-sm js-c-cancel">取消</button></div>
+        </form>
+        {{else}}<p class="small muted">还没有联系人。</p>{{end}}
+    </div>
+
+    <div class="stack-sm" id="cp-calls"{{if not .Calls}} hidden{{end}}>
+        <h3 style="font-size:15px">通话记录</h3>
+        <ul class="call-list">{{range .Calls}}<li><span class="call-when">{{.When}}</span><span class="call-who">{{.Who}}</span><span class="tag {{.Cls}}">{{.Result}}</span>{{if .HasText}}<button type="button" class="btn-link small js-transcript" data-log="{{.ID}}">文字稿</button>{{end}}</li>{{end}}</ul>
+    </div>
+
+    <div class="stack-sm" id="cp-events" data-reminder-box data-src="/customers/{{.Account.ID}}?partial=1">
+        <h3 style="font-size:15px">往来记录</h3>
+        {{if .Events}}
+        <ol class="timeline">{{range .Events}}<li><div class="w">{{.What}}</div><div class="t">{{shortTime .At}}</div></li>{{end}}</ol>
+        {{else}}<p class="small muted">{{shortTime .Account.CreatedAt}} 加进来，还没发过信。</p>{{end}}
+    </div>
+
+    <label class="field">备注
+        <textarea class="textarea js-notes" rows="2" placeholder="比如：老板喜欢小众设计">{{.Notes}}</textarea>
+    </label>
+
+    <div class="row between" style="border-top:1px solid var(--border);padding-top:12px">
+        <a class="small" href="/replies?q={{if .Primary}}{{urlquery .Primary.Email}}{{end}}">看全部邮件</a>
+        <button type="button" class="btn btn-ghost btn-sm {{if not .DNC}}danger-text{{end}} js-dnc" data-on="{{if .DNC}}0{{else}}1{{end}}">{{if .DNC}}恢复给这家发{{else}}不再给这家发{{end}}</button>
+    </div>
+
+    <template id="cp-compose-tpl">
+        <div class="stack" id="cp-compose">
+            <div class="row between"><h2 style="font-size:18px">写给 <span class="js-c-name"></span></h2><button type="button" class="icon-btn js-compose-close" aria-label="关闭">✕</button></div>
+            {{if gt (len .People) 1}}<label class="field">发给<select class="select js-c-to">{{range .People}}<option value="{{.Email}}">{{if .ManagerName}}{{.ManagerName}} · {{end}}{{.Email}}</option>{{end}}</select></label>{{end}}
+            <label class="field">想说什么（一句话就行，中文也可以）<input class="input js-c-intent" placeholder="比如：问问上次的价目表看了没有，提醒展位号"></label>
+            <div class="row" style="gap:6px">
+                <button type="button" class="btn btn-soft btn-sm" data-c-ai="">AI 起草</button>
+                <button type="button" class="btn btn-outline btn-sm" data-c-ai="rephrase">换个说法</button>
+                <button type="button" class="btn btn-outline btn-sm" data-c-ai="shorter">更短</button>
+            </div>
+            <label class="field">主题<input class="input js-c-subject"></label>
+            <label class="field">正文<textarea class="textarea js-c-body" rows="9"></textarea></label>
+            {{template "attach-box"}}
+            <p class="tiny muted">会作为单独一封信发出，打开和回复都记在这家的往来记录里。</p>
+            <div class="row" style="gap:8px">
+                <button type="button" class="btn btn-primary btn-md js-c-send" data-mode="now">现在发送</button>
+                <label class="sr-only" for="c-mode">其他发法</label>
+                <select class="select input-sm js-c-mode" id="c-mode" style="width:auto"><option value="">其他发法…</option><option value="schedule">定时发送</option><option value="sto">按对方习惯时间</option><option value="draft">存草稿</option></select>
+                <span class="spacer"></span>
+                <button type="button" class="btn btn-ghost btn-sm js-c-skip" hidden>跳过，下一家</button>
+            </div>
+            <div class="row js-c-when" hidden style="gap:8px">
+                <input type="datetime-local" class="input input-sm js-c-at" value="{{.Now}}" style="max-width:240px" aria-label="时间（北京时间）">
+                <button type="button" class="btn btn-primary btn-sm js-c-send2">确定</button>
+            </div>
+        </div>
+    </template>
+</div>
+{{end}}
+
+{{define "cc-num"}}<div class="cc-num">
+    <button type="button" class="cc-btn{{if not .Code}} is-empty{{end}}" data-code="{{.Code}}" data-name="{{.Country}}" aria-haspopup="listbox" aria-expanded="false" aria-label="{{if .Code}}国家区号：{{.Country}} +{{.Code}}，点一下更换{{else}}选国家区号{{end}}">{{if .Code}}{{.Country}} <i>+{{.Code}}</i>{{else}}选国家 {{end}}</button>
+    <input type="hidden" name="{{.Field}}_code" value="{{.Code}}">
+    <input type="tel" name="{{.Field}}" value="{{.Local}}" placeholder="{{.Hint}}" aria-label="{{.Label}}">
+</div>{{end}}
+{{define "contact-numbers"}}<div class="field f-num"><span class="js-phone-label">{{if .Separate}}电话{{else}}电话 / WhatsApp{{end}}</span>{{template "cc-num" .Phone}}</div>
+                <div class="field f-num js-wa"{{if not .Separate}} hidden{{end}}><span>WhatsApp</span>{{template "cc-num" .WhatsApp}}</div>
+                <button type="button" class="btn-link js-wa-toggle">{{if .Separate}}WhatsApp 和电话一样{{else}}WhatsApp 是另一个号码？{{end}}</button>{{end}}

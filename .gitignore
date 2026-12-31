@@ -1,0 +1,38 @@
+# macOS
+.DS_Store
+**/.DS_Store
+
+# 编译的二进制文件
+/clanreach
+clanreach-*
+clanreach-linux
+clanreach-mac
+clanreach-linux-amd64
+*.tar.gz
+*.zip
+
+# 构建输出目录
+dist/
+
+# 数据库文件
+*.db
+*.db-shm
+*.db-wal
+
+# 上传目录
+uploads/
+
+# 临时文件
+*.tmp
+*.temp
+/tmp/
+
+.env
+*.exe
+
+# Docker 挂载的数据
+/data/
+/attachments/
+/backups/
+*.db.before-upgrade-*
+master.key

@@ -1,0 +1,20 @@
+{{template "head" "登录"}}
+<body class="auth-page">
+<main class="auth-box">
+    <div class="auth-brand">{{appName}}</div>
+    <form class="card stack" method="post" action="/login" id="login-form" data-next="{{.Next}}">
+        <h1 class="auth-title">登录</h1>
+        <div class="alert alert-warn small" role="alert" id="login-error"{{if not .Note}} hidden{{end}}>{{.Note}}</div>
+        <label class="field">邮箱<input type="email" class="input" name="email" autocomplete="username" required autofocus></label>
+        <label class="field">密码<input type="password" class="input" name="password" autocomplete="current-password" required></label>
+        <button class="btn btn-primary">登录</button>
+        {{if or .PasskeyOK .Providers}}<div class="auth-or"><span>或者</span></div>{{end}}
+        {{if .PasskeyOK}}<button type="button" class="btn btn-outline" id="passkey-login">用 Passkey 登录</button>{{end}}
+        {{range .Providers}}<a class="btn btn-outline" href="/auth/oauth/{{.Key}}/start?next={{$.Next}}">用 {{.Name}} 登录</a>{{end}}
+        <p class="small muted">忘了密码？请管理员给你一个重置链接。</p>
+    </form>
+</main>
+<script src="{{asset "/static/app.js"}}"></script>
+<script src="{{asset "/static/auth.js"}}"></script>
+</body>
+</html>

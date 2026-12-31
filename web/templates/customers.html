@@ -1,0 +1,195 @@
+{{template "head" "客户"}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "customers" $}}
+    <main class="main">
+        <div class="page page-wide">
+            <div class="page-head head-center">
+                <div class="title-count">
+                    <h1>客户</h1>
+                    <span class="muted" id="cust-total">{{.TotalText}}</span>
+                </div>
+                <div class="row" style="gap:8px">
+                    <div class="menu-wrap">
+                        <button type="button" class="btn js-menu" aria-haspopup="true" aria-expanded="false">导入 ▾</button>
+                        <div class="menu" hidden role="menu">
+                            <button type="button" role="menuitem" id="open-import">导入名单</button>
+                        </div>
+                    </div>
+                    <input type="file" id="import-excel" accept=".xlsx" class="sr-only" tabindex="-1" aria-label="导入名单">
+                    <a class="btn" id="export-link" data-admin href="/api/customers/export{{.FilterQuery}}" title="{{if .Filtered}}导出筛出来的 {{len .Rows}} 家{{else}}导出全部 {{len .Rows}} 家{{end}}，每个联系人一行{{if .NoContact}}。其中 {{.NoContact}} 家没有联系人，不会出现在表里{{end}}">导出 Excel</a>
+                    <a class="btn btn-primary" href="/prospecting">找新客户</a>
+                </div>
+            </div>
+
+            {{if .Pick}}
+            <div class="pick-line" id="pick-line" role="status" hidden>
+                <span class="pick-text">正在给<span id="pick-name">这一轮</span>选客户。勾好后点「选好了，回到名单」，换筛选、搜索时勾过的都留着。</span>
+                <button type="button" class="btn btn-outline btn-sm" id="pick-cancel">不选了，回到名单</button>
+            </div>
+            {{end}}
+            <div class="cust-find">
+                <div class="find-line">
+                    <nav class="seg-join" id="cust-seg" aria-label="老客户和新店">
+                        {{range .Tabs}}<a class="js-keep{{if .On}} is-on{{end}}" href="{{.Href}}"{{if .On}} aria-current="page"{{end}}>{{.Label}} <span class="opt-n">{{.Count}}</span></a>{{end}}
+                    </nav>
+                    <form class="search-box" id="cust-search" method="GET" action="/customers" role="search">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                        <input class="input" name="q" value="{{.Query}}" aria-label="搜索客户，按回车" placeholder="搜店名、名字、邮箱、电话、网站，按回车" enterkeyhint="search">
+                        {{range .Hidden}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}
+                        {{if .Query}}<a class="search-clear js-keep" href="{{.NoQueryHref}}" aria-label="清除搜索">✕</a>{{end}}
+                    </form>
+                    <button type="button" class="btn filter-btn{{if .Active}} is-on{{end}}" id="filter-btn" aria-controls="filter-panel" aria-expanded="{{.PanelOpen}}">筛选{{with len .Active}} · {{.}}{{end}} <span class="arrow" aria-hidden="true">▾</span></button>
+                </div>
+                <div class="filter-panel" id="filter-panel" role="region" aria-label="筛选条件"{{if not .PanelOpen}} hidden{{end}}>
+                    {{range .Groups}}<div class="filter-group" role="group" aria-label="{{.Name}}">
+                        <span class="filter-name">{{.Name}}</span>
+                        <div class="filter-options">
+                            {{range .Options}}<a class="opt js-keep{{if .On}} is-on{{end}}{{if .More}} opt-more{{end}}" role="button" aria-pressed="{{.On}}" data-k="{{.Key}}" href="{{.Href}}">{{.Label}} <span class="opt-n">{{.Count}}</span></a>{{end}}
+                            {{if .MoreCount}}<button type="button" class="opt opt-toggle" id="more-states" aria-expanded="false" data-more="更多{{.Name}} {{.MoreCount}} ▾">更多{{.Name}} {{.MoreCount}} ▾</button>{{end}}
+                        </div>
+                    </div>{{end}}
+                </div>
+                {{if .Active}}<div class="active-line" aria-label="正在用的筛选">
+                    {{range .Active}}<a class="active-tag js-keep" href="{{.Href}}" aria-label="去掉筛选 {{.Label}}">{{.Label}} <span aria-hidden="true">✕</span></a>{{end}}
+                    <a class="filter-clear js-keep" href="{{.ClearHref}}">清空</a>
+                </div>{{end}}
+            </div>
+
+            {{if .Batch.Active}}
+            <div class="fill-line small" id="fill-line" data-active="1" aria-live="polite">
+                <span class="spin" aria-hidden="true"></span><span class="js-fill-progress">补全中 {{.BatchDone}}/{{.Batch.Total}}。{{if .BatchSlow}}对方有点忙，已自动放慢，会接着跑。{{else}}在后台进行，可以关掉页面。{{end}}{{range .Troubles}}{{.}}。{{end}}</span>
+            </div>
+            {{else if or .Troubles (and .FillOn (or .Todo (and .ThinOn .Rows)))}}
+            <div class="fill-line small" id="fill-line" aria-live="polite">
+                <span>{{range .Troubles}}{{.}}。{{end}}{{if and .FillOn .Todo}}{{if .Batch.Stopped}}上次没跑完：{{.Batch.StopReason}}，处理好后再点就接着跑。{{end}}全部客户里有 {{if .Fillable}}{{.Fillable}} 家资料没查全{{end}}{{if and .Fillable .ToGrade}}、{{end}}{{if .ToGrade}}{{.ToGrade}} 家没评级{{end}}{{if .BothMissing}}，其中 {{.BothMissing}} 家两样都缺{{end}}。{{else if and .ThinOn .Rows}}这里 {{len .Rows}} 家缺名字、官网或国家。能自动查的都查过了，剩下的要手动填。{{end}}</span>
+                {{if and .FillOn .Todo}}<button type="button" class="btn btn-outline btn-sm" id="fill-missing" data-fill="{{.Fillable}}" data-grade="{{.ToGrade}}">补全这 {{.Todo}} 家</button>{{end}}
+            </div>
+            {{end}}
+
+            {{if .Pick}}
+            <div class="bulk-bar" id="pick-bar" role="toolbar" aria-label="选客户" hidden>
+                <span class="strong">已选 <span id="pick-n">0</span> 家</span>
+                <button type="button" class="btn btn-primary btn-sm" id="pick-done">选好了，回到名单</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn btn-ghost btn-sm" id="pick-clear">取消选择</button>
+            </div>
+            {{end}}
+            <div class="bulk-bar" id="bulk-bar" role="toolbar" aria-label="批量操作" hidden>
+                <span class="strong">已选 <span id="bulk-n">0</span> 家</span>
+                <button type="button" class="btn btn-primary btn-sm" id="bulk-send">给他们发信</button>
+                <button type="button" class="btn btn-outline btn-sm" id="bulk-enrich">补全店铺信息</button>
+                <div class="menu-wrap">
+                    <button type="button" class="btn btn-outline btn-sm js-menu" aria-haspopup="true">改意向 ▾</button>
+                    <div class="menu" hidden role="menu"><button type="button" role="menuitem" data-bulk-intent="高">高</button><button type="button" role="menuitem" data-bulk-intent="中">中</button><button type="button" role="menuitem" data-bulk-intent="低">低</button></div>
+                </div>
+                {{if .Owners.On}}<div class="menu-wrap">
+                    <button type="button" class="btn btn-outline btn-sm js-menu" aria-haspopup="true">分给 ▾</button>
+                    <div class="menu" hidden role="menu">{{range .Owners.Active}}<button type="button" role="menuitem" data-bulk-owner="{{.ID}}">{{.Name}}</button>{{end}}<button type="button" role="menuitem" class="menu-split" data-bulk-owner="0">没有负责人</button></div>
+                </div>{{end}}
+                <button type="button" class="btn btn-outline btn-sm" id="bulk-export" data-admin>导出</button>
+                <button type="button" class="btn btn-outline btn-sm danger-text" id="bulk-delete" data-admin>删除</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn btn-ghost btn-sm" id="bulk-clear">取消选择</button>
+            </div>
+
+            <div class="split split-pin">
+                <div class="card card-flush split-main">
+                    <div class="table-wrap">
+                        <table class="table" id="cust-table">
+                            <thead><tr>
+                                <th style="width:44px"><input type="checkbox" id="check-all" aria-label="全选"></th>
+                                <th>店铺 / 名字</th>
+                                <th class="hide-sm">州</th>
+                                <th>意向</th>
+                                <th class="hide-md">最近一次</th>
+                                <th style="width:76px">评级</th>
+                                {{if .Owners.On}}<th class="hide-md">负责人</th>{{end}}
+                            </tr></thead>
+                            <tbody>
+                            {{range .Rows}}
+                            <tr data-id="{{.ID}}" class="{{if $.Sel}}{{if eq .ID (index $.Sel "Account").ID}}is-sel{{end}}{{end}}">
+                                <td><input type="checkbox" class="row-check" value="{{.ID}}" data-name="{{.Store}}" aria-label="选择 {{.Store}}"></td>
+                                <td><a class="row-link" href="/customers/{{.ID}}" data-open="{{.ID}}"><span class="strong ellipsis" style="display:block;font-weight:500">{{.Store}}</span><span class="tiny muted ellipsis" style="display:block">{{if .Name}}{{.Name}}{{else}}（没有名字）{{end}} · {{.Email}}</span>{{if and $.Owners.On .Owner}}<span class="tiny muted ellipsis owner-inline">负责人 {{.Owner}}</span>{{end}}</a></td>
+                                <td class="hide-sm nowrap">{{.Region}}</td>
+                                <td><span class="tag {{.IntentCl}}">{{.Intent}}</span></td>
+                                <td class="hide-md small muted">{{.Last}}</td>
+                                <td class="grade-cell nowrap">{{if .Grading}}<span class="small muted">评级中</span>{{else if .Grade}}<span class="tag tag-grade-{{.Grade}}">{{.Grade}}</span>{{if .GradeAI}} <span class="tiny muted" title="AI 评的">AI</span>{{end}}{{else}}<span class="muted">—</span>{{end}}</td>
+                                {{if $.Owners.On}}<td class="hide-md small owner-cell">{{if .Owner}}{{.Owner}}{{else}}<span class="muted">—</span>{{end}}</td>{{end}}
+                            </tr>
+                            {{else}}
+                            <tr><td colspan="{{if .Owners.On}}7{{else}}6{{end}}" class="empty">{{if .Query}}没有找到「{{.Query}}」。换个词试试，或 <a href="{{.NoQueryHref}}">清除搜索</a>。{{else if .Filtered}}这个筛选下没有客户。<a href="/customers">看全部</a>{{else}}还没有客户。可以导入名单，或者点「找新客户」。{{end}}</td></tr>
+                            {{end}}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <aside class="card split-side" id="side" aria-label="右侧面板" {{if not .Sel}}hidden{{end}}>
+                    {{if .Sel}}{{template "customer_panel" .Sel}}{{end}}
+                </aside>
+            </div>
+        </div>
+    </main>
+</div>
+
+<dialog class="modal" id="report-modal" style="width:min(760px,calc(100vw - 32px))">
+    <div class="modal-body">
+        <div class="modal-head"><h2>完整调研报告</h2><button type="button" class="icon-btn" data-close aria-label="关闭">✕</button></div>
+        <div id="report-body" class="ai-markdown small"></div>
+    </div>
+</dialog>
+
+<style>
+.cust-find { display: flex; flex-direction: column; gap: 10px; }
+.filter-btn.is-on { background: var(--tint); border-color: var(--primary); color: var(--primary-hover); }
+.filter-btn .arrow { transition: transform .2s; }
+.filter-btn[aria-expanded="true"] .arrow { transform: rotate(180deg); }
+.filter-panel { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+.filter-group { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; }
+.filter-name { font-size: 13px; line-height: 32px; color: var(--muted); }
+.filter-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); font-size: 13px; white-space: nowrap; }
+.opt:hover { border-color: var(--primary); color: var(--text); }
+.opt.is-on { border-color: var(--primary); background: var(--tint); color: var(--primary-hover); font-weight: 500; }
+.opt-toggle { border-color: transparent; background: none; color: var(--primary); }
+.filter-options:not(.show-all) .opt-more { display: none; }
+.active-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.active-tag { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 6px; background: var(--tint); color: var(--primary-hover); font-size: 13px; }
+.active-tag:hover { background: rgba(168, 216, 185, .45); }
+.filter-clear { font-size: 13px; padding: 5px 6px; white-space: nowrap; }
+/* 窄窗口打开详情时，「最近一次」先让位（详情里有往来记录），州、意向、评级留着 */
+@media (min-width: 1101px) and (max-width: 1240px) {
+    .split-main:has(+ .split-side:not([hidden])) .hide-md { display: none; }
+    .split-main:has(+ .split-side:not([hidden])) .row-link { max-width: 190px; }
+}
+.fill-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.pick-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--tint-soft); font-size: 13px; }
+.pick-text { min-width: 0; overflow-wrap: anywhere; }
+.pick-line .btn { background: var(--card); }
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; background: var(--tint); }
+.row-link { display: block; color: inherit; min-width: 0; max-width: 360px; }
+.owner-cell { max-width: 120px; overflow-wrap: anywhere; }
+.owner-inline { display: none; }
+@media (max-width: 1180px) { .owner-inline { display: block; } }
+.row-link:hover .strong { color: var(--primary); }
+@media (max-width: 600px) { .row-link { max-width: 52vw; } }
+#cust-table tr.is-sel td { background: var(--bg); }
+.tag-grade-A { background: #d8f0e0; color: #1d6b3a; }
+.tag-grade-B { background: #e3eefb; color: #1f4f8a; }
+.tag-grade-C { background: #fbf0d9; color: #8a5a12; }
+.tag-grade-D { background: #f1f1f1; color: #666; }
+#cust-table tr.is-checked td { background: rgba(168, 216, 185, .16); }
+.contact-row { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+</style>
+{{template "foot"}}
+<script src="{{asset "/static/vendor/marked/marked.min.js"}}"></script>
+<script src="{{asset "/static/vendor/dompurify/purify.min.js"}}"></script>
+<script src="{{asset "/static/ai-markdown.js"}}"></script>
+<script src="{{asset "/static/cc-picker.js"}}"></script>
+<script src="{{asset "/static/round-draft.js"}}"></script>
+<script src="{{asset "/static/attachments.js"}}"></script>
+<script src="{{asset "/static/customers.js"}}"></script>
+{{template "reminder_dialog" .ReminderForm}}
+<script src="{{asset "/static/phone.js"}}"></script>
+</body>
+</html>

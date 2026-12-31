@@ -1,0 +1,17 @@
+{{template "head" .Title}}
+<body class="auth-page">
+<main class="auth-box">
+    <div class="auth-brand">{{appName}}</div>
+    <form class="card stack" method="post" action="/setup">
+        <h1 class="auth-title">创建管理员账号</h1>
+        <p class="small muted">这里还没有用户。第一个注册的人就是管理员，之后的人由管理员邀请。</p>
+        {{if .Error}}<div class="alert alert-warn small" role="alert">{{.Error}}</div>{{end}}
+        <label class="field">姓名<input class="input" name="name" value="{{.Name}}" maxlength="80" autocomplete="name" required autofocus></label>
+        <label class="field">邮箱<input type="email" class="input" name="email" value="{{.Email}}" autocomplete="username" required></label>
+        <label class="field">密码<input type="password" class="input" name="password" minlength="10" autocomplete="new-password" required><span class="hint">至少 10 位</span></label>
+        {{if .NeedToken}}<label class="field">安装口令<input type="password" class="input" name="bootstrap_token" autocomplete="off" required><span class="hint">安装时在 BOOTSTRAP_TOKEN 里设的那个</span></label>{{end}}
+        <button class="btn btn-primary">注册并进入</button>
+    </form>
+</main>
+</body>
+</html>

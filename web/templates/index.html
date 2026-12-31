@@ -1,0 +1,136 @@
+{{template "head" "首页"}}
+<body>
+<div class="app">
+    {{template "sidebar" nav "home" $}}
+    <main class="main">
+        <div class="page">
+            {{with .BackupTrouble}}<div class="alert alert-error" role="alert"><span class="grow"><b>最近一次备份没成功</b>：{{.}}。</span><a class="btn btn-sm btn-danger" href="/settings/backup">去看看</a></div>{{end}}
+            {{if .Cur}}
+            <div class="page-head">
+                <div>
+                    <div class="eyebrow">当前这一轮{{with .Cur.DateText}} · {{.}}{{end}}</div>
+                    <h1 style="margin-top:4px">{{.Cur.Name}}{{if .Cur.IsAI}} <span class="tag tag-sales" style="vertical-align:middle">AI 逐个写</span>{{end}}</h1>
+                    <a href="/campaigns/{{.Cur.ID}}" class="small" style="display:inline-block;margin-top:4px;font-weight:500">查看这一轮的详情 →</a>
+                </div>
+                <a class="btn" href="/campaigns/new">+ 开始新一轮</a>
+            </div>
+
+            {{if .FailRound}}
+            <div class="alert alert-error" role="alert">
+                <span class="grow"><b>{{.FailTotal}} 封发送失败</b>，最近一次在「{{.FailRound.Name}}」。多半是服务器临时拒收，可以重试。</span>
+                <a class="btn btn-sm btn-danger" href="/campaigns/{{.FailRound.ID}}">去重试</a>
+            </div>
+            {{end}}
+
+            <section class="card" aria-label="这一轮的进度" style="gap:24px">
+                <ol class="stepper">
+                    {{range .Steps}}<li class="{{.Class}}"><span>{{.Name}}</span><span class="sub">{{.Sub}}</span></li>{{end}}
+                </ol>
+                <div class="tint-box row between" style="padding:20px 24px;gap:16px">
+                    <div>
+                        <div class="small green" style="font-weight:500">{{.Next.Eyebrow}}</div>
+                        <div class="strong" style="font-size:20px;margin-top:4px">{{.Next.Title}}</div>
+                    </div>
+                    <a class="btn btn-primary btn-lg" href="{{.Next.Link}}">{{.Next.Action}}</a>
+                </div>
+            </section>
+
+            {{template "home_reminders" .}}
+
+            <div class="home-grid">
+                <section class="card">
+                    <div class="muted" style="font-weight:500">这一轮已回复</div>
+                    <div><span class="big-num">{{.Cur.Replied}}</span> <span class="strong" style="font-size:16px;font-weight:500">家店</span></div>
+                    {{if .Cur.Sales}}<div class="small"><span class="tag tag-sales">其中 {{.Cur.Sales}} 家已转销售</span></div>{{end}}
+                    <div class="small muted">发出 {{.Cur.Sent}} 封 · 已读 {{.Cur.Read}} 人</div>
+                    <a href="/analytics" style="margin-top:auto;padding-top:8px;font-weight:500">打开统计大屏 →</a>
+                </section>
+                <section class="card card-tight" style="gap:4px">
+                    <div class="card-head" style="padding-bottom:8px">
+                        <h2 style="font-size:15px;font-weight:500">新回信</h2>
+                        <a href="/replies" class="small" style="font-weight:500">全部回信</a>
+                    </div>
+                    {{range .NewReplies}}
+                    <a class="list-row" href="/replies/{{.ID}}">
+                        <span class="dot" aria-hidden="true"></span>
+                        <span class="ellipsis" style="flex:none;width:clamp(110px,22%,180px);font-weight:500">{{.Store}}</span>
+                        <span class="ellipsis muted" style="flex:1;min-width:0">{{.Snippet}}</span>
+                        <span class="tiny muted nowrap">{{.Time}}</span>
+                    </a>
+                    {{else}}
+                    <div class="empty" style="padding:20px 8px">还没有新回信。对方一回复，会出现在这里。</div>
+                    {{end}}
+                </section>
+            </div>
+            {{else}}
+            <div class="page-head">
+                <div>
+                    <div class="eyebrow">欢迎</div>
+                    <h1 style="margin-top:4px">开始第一轮开发信</h1>
+                </div>
+            </div>
+            <section class="card" style="gap:20px">
+                <ol class="stepper">
+                    <li class="cur"><span>1 起个名字</span><span class="sub">这一轮发什么</span></li>
+                    <li><span>2 名单</span><span class="sub">上传 Excel</span></li>
+                    <li><span>3 写信</span><span class="sub">AI 帮忙起草</span></li>
+                    <li><span>4 发送</span><span class="sub">回信自动收</span></li>
+                </ol>
+                <div class="tint-box row between" style="padding:20px 24px">
+                    <div>
+                        <div class="small green" style="font-weight:500">下一步</div>
+                        <div class="strong" style="font-size:20px;margin-top:4px">{{if .SMTPReady}}发信邮箱已设置好，可以开始了{{else}}先设置发信邮箱{{end}}</div>
+                    </div>
+                    {{if .SMTPReady}}<a class="btn btn-primary btn-lg" href="/campaigns/new">开始第一轮</a>{{else}}<a class="btn btn-primary btn-lg" href="/welcome">去设置（2 分钟）</a>{{end}}
+                </div>
+            </section>
+            {{template "home_reminders" .}}
+            {{end}}
+
+            {{if .Others}}
+            <section class="card card-tight">
+                <div class="row between"><h2 style="font-size:15px;font-weight:500">最近几轮</h2><a class="small" href="/campaigns">全部 {{.AllRounds}} 轮 →</a></div>
+                <div class="table-wrap">
+                    <table class="table" style="min-width:560px">
+                        <thead><tr><th>轮次</th><th>状态</th><th>发出日期</th><th class="num">发出</th><th class="num">回复</th><th class="num"><span class="sr-only">操作</span></th></tr></thead>
+                        <tbody>
+                        {{range .Others}}
+                        <tr>
+                            <td style="font-weight:500"><a href="/campaigns/{{.ID}}">{{.Name}}</a>{{if .IsAI}} <span class="tag tag-sales">AI 逐个写</span>{{end}}</td>
+                            <td><span class="tag {{.StatusClass}}">{{.StatusLabel}}</span></td>
+                            <td class="muted nowrap">{{.DateText}}</td>
+                            <td class="num">{{.Sent}} 封</td>
+                            <td class="num green" style="font-weight:500">{{.Replied}} 家</td>
+                            <td class="num">
+                                {{if not .Busy}}
+                                <a class="btn btn-ghost btn-sm" href="/campaigns/{{.ID}}/edit">编辑</a>
+                                <button type="button" class="btn btn-ghost btn-sm js-del" data-id="{{.ID}}" data-admin data-confirm="删除「{{.Name}}」？删掉后统计里也不再算这一轮，不能恢复。">删除</button>
+                                {{end}}
+                            </td>
+                        </tr>
+                        {{end}}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            {{end}}
+        </div>
+    </main>
+</div>
+<style>
+.home-grid { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 20px; }
+@media (max-width: 860px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+{{template "foot"}}
+{{template "reminder_dialog" .ReminderForm}}
+<script>
+document.querySelectorAll('.js-del').forEach(function (b) {
+    b.addEventListener('click', async function () {
+        busy(b, true, '删除中');
+        try { await api.del('/campaigns/' + b.dataset.id); location.reload(); }
+        catch (e) { busy(b, false); toast(e.message, true); }
+    });
+});
+</script>
+</body>
+</html>
