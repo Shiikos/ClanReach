@@ -34,6 +34,6 @@
 
 ## 升级
 
-升级前先在「设置 › 自动备份」里备份一次。更新代码后，重新运行 `docker compose up -d --build`。
+升级前先在「设置 › 自动备份」里备份一次。然后运行 `docker compose pull && docker compose up -d`，拉取新镜像并重启。从源码构建的，更新代码后运行 `docker compose up -d --build`。
 
 如果要改表结构，程序会先在 `data/` 里存一份 `data.db.before-upgrade-日期-时间`。从没有加密的旧版本升级时，这份副本里的密码是明文，确认没问题后请删掉。

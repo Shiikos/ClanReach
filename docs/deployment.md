@@ -8,8 +8,10 @@
 
 ```bash
 cp .env.example .env
-docker compose up -d --build
+docker compose up -d
 ```
+
+默认直接拉取预构建的 `ghcr.io/shiikos/clanreach:latest`，支持 `linux/amd64` 与 `linux/arm64`。要从源码构建，取消 `docker-compose.yml` 中 `build: .` 的注释，启动时加 `--build`。
 
 默认只监听本机的 `127.0.0.1:8080`，外网访问要经过反向代理。数据存在仓库目录下的 `data/` 和 `uploads/`。
 
@@ -59,7 +61,7 @@ AI 助手要从外网连 MCP 接口时，`/mcp` 也要放行。它用自己的�
 3. 运行：
 
    ```bash
-   docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml up -d --build
+   docker compose -f docker-compose.yml -f deploy/docker-compose.caddy.yml up -d
    ```
 
 [`deploy/docker-compose.caddy.yml`](../deploy/docker-compose.caddy.yml) 里已经设好 `TRUSTED_PROXIES`，上面第 3 步可以跳过。

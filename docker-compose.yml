@@ -1,7 +1,8 @@
 services:
   clanreach:
-    build: .
-    image: clanreach:local
+    # 默认直接拉取预构建的双架构镜像（amd64、arm64）。要从源码构建，取消下一行注释，启动时加 --build。
+    # build: .
+    image: ghcr.io/shiikos/clanreach:latest
     container_name: clanreach
     restart: unless-stopped
     ports:

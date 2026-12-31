@@ -106,8 +106,10 @@ TEST_REDIRECT_ALL_MAIL_TO=me@example.com
 
 ```bash
 cp .env.example .env
-docker compose up -d --build
+docker compose up -d
 ```
+
+默认直接拉取预构建的 `ghcr.io/shiikos/clanreach:latest`，支持 `linux/amd64` 与 `linux/arm64`。后续升级运行 `docker compose pull && docker compose up -d`。如需从源码自行构建，取消 `docker-compose.yml` 中 `build: .` 的注释，再运行 `docker compose up -d --build`。
 
 打开 `http://localhost:8080` 注册。**第一个注册的人就是管理员**，注册完入口即关闭——**请先完成注册，再开放外网访问。**
 
