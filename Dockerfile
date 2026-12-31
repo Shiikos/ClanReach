@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
 
 # 下载依赖先走国内镜像，失败再走官方代理（go.sum 会校验，换代理不影响依赖内容）。
 ARG GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
