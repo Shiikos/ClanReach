@@ -106,6 +106,8 @@ TEST_REDIRECT_ALL_MAIL_TO=me@example.com
 
 ### Docker Compose（推荐）
 
+需要 Docker Compose v2（`docker compose` 命令），旧版 `docker-compose` v1 不支持。
+
 新建目录，保存以下 `docker-compose.yml`：
 
 ```yaml

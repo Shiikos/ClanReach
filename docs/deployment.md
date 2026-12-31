@@ -6,6 +6,8 @@
 
 默认直接用预构建镜像 `ghcr.io/shiikos/clanreach:latest`，支持 `linux/amd64` 与 `linux/arm64`，不用克隆源码，不建 `.env` 也能启动。
 
+需要 Docker Compose v2（`docker compose` 命令），旧版 `docker-compose` v1 不支持。
+
 新建一个目录，把 [README 快速开始](../README.md#快速开始)里的 `docker-compose.yml` 或仓库自带的 [`docker-compose.yml`](../docker-compose.yml) 存进去，然后运行：
 
 ```bash
