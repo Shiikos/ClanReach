@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif">
+  <title id="title">ClanReach：自托管开发信 CRM</title>
+  <desc id="desc">左侧是项目名称、定位和技术信息：Go 1.26、SQLite、Docker、MCP、AGPL-3.0。右侧是四条发信和收信规则：每日上限与预热，首日 10 封、每个发信日加 5 封；永久退信自动停发；按邮件对话认出换了邮箱的回信；A/B 测试按回复率检验，p 小于 0.05。</desc>
+  <rect id="background" x="0.5" y="0.5" width="1199" height="389" rx="20" fill="#FCFAF2" stroke="#BDC0BA" stroke-width="1"/>
+  <g id="identity">
+    <text x="48" y="84" font-size="18" font-weight="600" fill="#2D6D4B" font-family="ui-monospace, SFMono-Regular, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace">SELF-HOSTED B2B OUTREACH CRM · GO + SQLITE</text>
+    <rect x="48" y="106" width="68" height="68" rx="18" fill="#00896C"/>
+    <g transform="translate(62.96 120.96000000000001) scale(1.587)" fill="none" stroke="#FFFFFB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></g>
+    <text x="134" y="162" font-size="62" font-weight="600" fill="#373C38">ClanReach</text>
+    <text x="48" y="222" font-size="24" font-weight="600" fill="#373C38">外贸、批发和 B2B 小团队的自托管开发信 CRM</text>
+    <text x="48" y="258" font-size="22" font-weight="400" fill="#535953">控得住发信量，认得出回信，数据在自己的服务器上</text>
+    <rect x="48" y="292" width="95" height="34" rx="17" fill="#FFFFFB" stroke="#BDC0BA"/>
+    <text x="95.5" y="314.5" font-size="16" font-weight="400" fill="#656765" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace">Go 1.26</text>
+    <rect x="153" y="292" width="86" height="34" rx="17" fill="#FFFFFB" stroke="#BDC0BA"/>
+    <text x="196.0" y="314.5" font-size="16" font-weight="400" fill="#656765" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace">SQLite</text>
+    <rect x="249" y="292" width="86" height="34" rx="17" fill="#FFFFFB" stroke="#BDC0BA"/>
+    <text x="292.0" y="314.5" font-size="16" font-weight="400" fill="#656765" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace">Docker</text>
+    <rect x="345" y="292" width="57" height="34" rx="17" fill="#FFFFFB" stroke="#BDC0BA"/>
+    <text x="373.5" y="314.5" font-size="16" font-weight="400" fill="#656765" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace">MCP</text>
+    <rect x="412" y="292" width="105" height="34" rx="17" fill="#FFFFFB" stroke="#BDC0BA"/>
+    <text x="464.5" y="314.5" font-size="16" font-weight="400" fill="#656765" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, 'PingFang SC', 'Microsoft YaHei', monospace">AGPL-3.0</text>
+  </g>
+  <g id="mechanisms">
+    <rect x="656" y="48" width="496" height="294" rx="14" fill="#FFFFFB" stroke="#BDC0BA"/>
+    <rect x="676" y="69" width="42" height="42" rx="10" fill="#FDF0D9"/>
+    <g transform="translate(685.24 78.24) scale(0.98)" fill="none" stroke="#A36336" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></g>
+    <text x="734" y="86" font-size="20" font-weight="600" fill="#373C38">每日上限与预热</text>
+    <text x="734" y="112" font-size="18" font-weight="400" fill="#656765">首日 10 封，每个发信日 +5</text>
+    <path d="M676 125H1132" stroke="#BDC0BA" stroke-opacity="0.5"/>
+    <rect x="676" y="139" width="42" height="42" rx="10" fill="#FAEDED"/>
+    <g transform="translate(685.24 148.24) scale(0.98)" fill="none" stroke="#CB4042" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/></g>
+    <text x="734" y="156" font-size="20" font-weight="600" fill="#373C38">永久退信自动停发</text>
+    <text x="734" y="182" font-size="18" font-weight="400" fill="#656765">5.x.x 标为退信，4.x.x 不算</text>
+    <path d="M676 195H1132" stroke="#BDC0BA" stroke-opacity="0.5"/>
+    <rect x="676" y="209" width="42" height="42" rx="10" fill="#EAF5EE"/>
+    <g transform="translate(685.24 218.24) scale(0.98)" fill="none" stroke="#00896C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></g>
+    <text x="734" y="226" font-size="20" font-weight="600" fill="#373C38">换邮箱回信也认得</text>
+    <text x="734" y="252" font-size="18" font-weight="400" fill="#656765">按邮件对话对上原来的客户</text>
+    <path d="M676 265H1132" stroke="#BDC0BA" stroke-opacity="0.5"/>
+    <rect x="676" y="279" width="42" height="42" rx="10" fill="#EAF5EE"/>
+    <g transform="translate(685.24 288.24) scale(0.98)" fill="none" stroke="#00896C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></g>
+    <text x="734" y="296" font-size="20" font-weight="600" fill="#373C38">A/B 检验 p &lt; 0.05</text>
+    <text x="734" y="322" font-size="18" font-weight="400" fill="#656765">每版 ≥ 30 封，合计 ≥ 6 封回复</text>
+    <rect x="1036" y="99" width="14" height="14" rx="3" fill="#A36336"/>
+    <rect x="1056" y="92" width="14" height="21" rx="3" fill="#A36336" fill-opacity="0.45"/>
+    <rect x="1076" y="85" width="14" height="28" rx="3" fill="#A36336" fill-opacity="0.45"/>
+    <rect x="1096" y="78" width="14" height="35" rx="3" fill="#A36336" fill-opacity="0.45"/>
+    <rect x="1116" y="71" width="14" height="42" rx="3" fill="#A36336" fill-opacity="0.45"/>
+    <rect x="1032" y="143" width="100" height="34" rx="17" fill="#FAEDED" stroke="#CB4042" stroke-opacity="0.35"/>
+    <text x="1082.0" y="166.5" font-size="18" font-weight="400" fill="#CB4042" text-anchor="middle">停止跟进</text>
+    <rect x="1032" y="213" width="100" height="34" rx="17" fill="#EAF5EE" stroke="#A8D8B9"/>
+    <text x="1082.0" y="236.5" font-size="18" font-weight="400" fill="#2D6D4B" text-anchor="middle">对话匹配</text>
+    <rect x="1032" y="283" width="100" height="34" rx="17" fill="#EAF5EE" stroke="#A8D8B9"/>
+    <text x="1082.0" y="306.5" font-size="18" font-weight="400" fill="#2D6D4B" text-anchor="middle">看回复率</text>
+  </g>
+</svg>

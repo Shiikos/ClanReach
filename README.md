@@ -1,8 +1,12 @@
-# ClanReach
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="ClanReach：外贸、批发和 B2B 小团队的自托管开发信 CRM。每日上限与预热，永久退信自动停发，换邮箱回信也认得，A/B 测试按回复率检验。">
+</p>
 
-面向外贸、批发和 B2B 小团队的自托管开发信 CRM：一个 Go 程序加一个 SQLite 文件，不依赖外部数据库和队列；管得住发信量，认得出退信和换了邮箱的回信，AI 用你自己的密钥，客户数据存在自己的服务器上。
+ClanReach 是面向外贸、批发和 B2B 小团队的自托管开发信 CRM。它是一个 Go 程序加一个 SQLite 文件，不依赖外部数据库和队列。AI 用你自己的密钥，客户数据存在自己的服务器上。
 
-## 快速开始
+<p align="center">
+  <img src="./assets/readme/section-quickstart.svg" width="100%" alt="01 · 快速开始：Docker 两条命令，或用 Go 1.26 直接运行">
+</p>
 
 需要 Docker：
 
@@ -21,7 +25,13 @@ go run .
 
 进去以后，在「我的邮箱」填发信和收信的邮箱，在「设置」里填 AI 密钥。真实群发还需要 HTTPS 域名和寄件地址，见[部署](docs/deployment.md)。
 
-## 能做到什么
+<p align="center">
+  <img src="./assets/readme/section-highlights.svg" width="100%" alt="02 · 核心能力：发得稳，收得准，团队接得住">
+</p>
+
+<p align="center">
+  <img src="./assets/readme/workflow.svg" width="100%" alt="五步工作流：找客评分，控量外发，只读收信，销售协同，单机运维。客户和往来记录都在本机，下一轮接着用。">
+</p>
 
 ### 发得出去，也不伤域名
 
@@ -60,9 +70,7 @@ ATTACHMENT_TOTAL_MAX_MB=20
 
 ### 从找客户到转给销售
 
-```text
-按国家和地区找新客户 → AI 逐家评分 → 入库、分配负责人 → 发开发信 → 收到回信 → 设提醒或转给销售
-```
+按国家和地区找新客户，AI 逐家评分，合适的入库并分给负责人。收到回信后，可以设提醒，也可以转给销售。
 
 - 找客户的任务可以随时取消，重启后接着做，评过的不会重复花钱。
 - AI 支持 DeepSeek、OpenAI 兼容接口、Azure OpenAI、Gemini 和 Vertex AI。写信和分析可以用不同的服务商。
@@ -74,6 +82,8 @@ ATTACHMENT_TOTAL_MAX_MB=20
 - 支持密码、Passkey 和第三方账号（OIDC、OAuth2）登录。
 - 自带 MCP 接口（Streamable HTTP）。发送活动和回复客户都分两步：第一次调用只返回预览和 `confirm_token`，你同意后带上它再调用一次才会发出。
 
+第一步的请求是这样的，这时还不会发信：
+
 ```http
 POST /mcp HTTP/1.1
 Host: crm.example.com
@@ -83,9 +93,19 @@ Content-Type: application/json
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send_campaign","arguments":{"id":12}}}
 ```
 
-工具列表和确认规则见[集成](docs/integrations.md)。
+第二步把返回的确认码填进 `arguments`，其他参数不变：
 
-## 文档导航
+```json
+{"id":12,"confirm_token":"第一步返回的确认码"}
+```
+
+确认码 10 分钟内有效，只能用一次。工具列表和确认规则见[集成](docs/integrations.md)。
+
+<p align="center">
+  <img src="./assets/readme/section-docs.svg" width="100%" alt="03 · 文档、开发与合规：操作指南、测试命令和使用须知">
+</p>
+
+### 文档导航
 
 | 想做什么 | 看这里 |
 |---|---|
@@ -98,7 +118,7 @@ Content-Type: application/json
 | 反向代理示例文件 | [`deploy/nginx.conf`](deploy/nginx.conf)、[`deploy/Caddyfile`](deploy/Caddyfile)、[`deploy/docker-compose.caddy.yml`](deploy/docker-compose.caddy.yml) |
 | 报告漏洞、了解账号保护 | [SECURITY.md](SECURITY.md) |
 
-## 开发与测试
+### 开发与测试
 
 ```bash
 go vet ./...
@@ -107,7 +127,7 @@ go test ./...
 
 测试不会连接真实的邮箱、AI 或电话接口。
 
-## 使用须知
+### 使用须知
 
 - 发开发信要遵守收件人所在地的法律，例如美国的 CAN-SPAM 和欧盟的 GDPR。请保留退订链接，对方要求停止时就停。
 - 用 AI 和搜索功能时，相关内容会发给你选的服务商。
@@ -115,7 +135,7 @@ go test ./...
 - 通话文字稿和录音在有些地区要先告知对方。
 - HiDeck 是另一个项目，许可证只允许非商业使用，用它打生意电话前要先取得作者授权。
 
-## 许可证
+### 许可证
 
 [AGPL-3.0](LICENSE)。改了代码再对外提供服务时，也要公开你的改动。第三方组件见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

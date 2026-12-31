@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="124" viewBox="0 0 1200 124" role="img" aria-labelledby="title desc" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif">
+  <title id="title">03 · 文档、开发与合规</title>
+  <desc id="desc">操作指南、测试命令和使用须知</desc>
+  <rect id="background" x="0.5" y="0.5" width="1199" height="123" rx="20" fill="#FCFAF2" stroke="#BDC0BA" stroke-width="1"/>
+  <g id="heading">
+    <text x="48" y="77" font-size="40" font-weight="600" fill="#373C38"><tspan fill="#00896C">03 · </tspan>文档、开发与合规</text>
+    <text x="1152" y="75" font-size="22" font-weight="400" fill="#535953" text-anchor="end">操作指南、测试命令和使用须知</text>
+  </g>
+</svg>
